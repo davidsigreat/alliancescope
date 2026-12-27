@@ -6,12 +6,13 @@ import { SITE_URL } from "@/lib/site";
 const option = "block rounded-lg bg-white/10 px-3 py-2.5 text-center text-sm font-medium text-neutral-100 hover:bg-white/15";
 
 /** Opens a small window over the page. The browser does the opening and closing, so it needs no script. */
-function Dialog({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function Dialog({ title, short, note, children }: { title: string; /** The button's words on phones, where it sits in a row of link buttons. */ short?: string; note: string; children: React.ReactNode }) {
   const id = useId();
   return (
     <>
-      <button type="button" popoverTarget={id} className="tap cursor-pointer text-sky-300 hover:underline">
-        {title}
+      <button type="button" popoverTarget={id} aria-label={title} className={`tap cursor-pointer text-sky-300 hover:underline ${short ? "link-chip" : ""}`}>
+        {short && <span className="sm:hidden">{short}</span>}
+        <span className={short && "max-sm:hidden"}>{title}</span>
       </button>
       <div
         id={id}
@@ -53,6 +54,7 @@ export function FollowTeamCalendar({ page }: { page: string }) {
   return (
     <Dialog
       title="Add events to calendar"
+      short="Calendar"
       note="New events and date changes show up on their own, usually within a day. Google only lets you add this from a computer; after that it's on your phone too."
     >
       <a href={googleSubscribeLink(site, page)} target="_blank" rel="noreferrer nofollow" className={option}>

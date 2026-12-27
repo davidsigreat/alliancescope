@@ -1,9 +1,10 @@
 import { FollowTeamCalendar } from "@/components/AddToCalendar";
-import { BigFlags } from "@/components/Place";
+import { BigFlags, Place } from "@/components/Place";
 import { splitPlace } from "@/lib/flags/place";
 import { WorldsStar } from "@/components/worlds/WorldsStar";
 import { WorldsBadge } from "@/components/worlds/WorldsBadge";
 import { WinBanners } from "@/components/teams/WinBanners";
+import { SeasonNav } from "@/components/teams/SeasonNav";
 import { StarButton } from "@/components/teams/StarButton";
 import { HistoryCard } from "@/components/teams/HistoryCard";
 import { PercentileKey, Tinted } from "@/components/Percentile";
@@ -73,48 +74,60 @@ async function TeamContent({ params, searchParams }: Props) {
   const logo = sent ?? (await attempt(ftcTeamLogo(number))).data;
   const sendLogo = logo ? null : logoRequestHref(CONTACT_EMAIL, number);
 
-  const where = splitPlace(place(team.location.city, team.location.state, team.location.country));
+  const location = place(team.location.city, team.location.state, team.location.country);
+  const where = splitPlace(location);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-sm:space-y-4">
       <Facts of={(site) => teamFacts(site, { program: "ftc", number, name: team.name, location: place(team.location.city, team.location.state, team.location.country), website: team.website })} />
-      <header className="flex items-start gap-4">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-3 max-sm:items-center max-sm:gap-x-3 sm:gap-y-0">
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element -- tiny avatar from FIRST's site, or one the team sent
-          <img src={logo} alt={`FTC ${number} ${team.name} logo`} width={56} height={56} className={`h-14 w-14 rounded-lg bg-white/10 ${sent ? SMOOTH_LOGO_CLASS : "[image-rendering:pixelated]"}`} />
+          <img src={logo} alt={`FTC ${number} ${team.name} logo`} width={56} height={56} className={`h-14 w-14 self-start rounded-lg bg-white/10 sm:row-span-2 ${sent ? SMOOTH_LOGO_CLASS : "[image-rendering:pixelated]"}`} />
         ) : (
-          <span title="No team logo" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white/10 text-sm font-medium text-neutral-400">
+          <span title="No team logo" className="flex h-14 w-14 shrink-0 self-start sm:row-span-2 items-center justify-center rounded-lg bg-white/10 text-sm font-medium text-neutral-400">
             n/a
           </span>
         )}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm text-neutral-400">
             <ProgramBadge program="ftc" /> Team {team.number}
           </div>
-          <h1 className="text-2xl font-bold sm:text-3xl">
+          <h1 className="break-words text-xl font-bold leading-tight min-[24rem]:text-2xl sm:text-3xl">
             <WorldsStar program="ftc" season={season} team={number} />
             {team.name}
           </h1>
-          <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <BigFlags flags={where.flags} />
+        </div>
+        <div className="self-start sm:row-span-2">
+          <StarButton program="ftc" number={number} />
+        </div>
+        <div className="min-w-0 max-sm:col-span-full sm:col-start-2">
+          <div className="flex sm:my-2 flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="max-sm:hidden">
+              <BigFlags flags={where.flags} />
+            </div>
             <div className="min-w-0 flex-1 basis-40">
-              <p className="text-neutral-400">{[where.text, team.rookieYear && `Rookie ${team.rookieYear}`].filter(Boolean).join(" · ")}</p>
+              <p className="text-neutral-400 max-sm:hidden">{[where.text, team.rookieYear && `Rookie ${team.rookieYear}`].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm text-neutral-400 sm:hidden">
+                <Place>{location}</Place>
+                {team.rookieYear && `${location && " · "}Rookie ${team.rookieYear}`}
+              </p>
               {team.schoolName && <p className="break-words text-sm text-neutral-500">{team.schoolName}</p>}
             </div>
           </div>
-          <div className="mt-1 flex flex-wrap gap-x-3 text-sm pointer-coarse:mt-0">
+          <div className="mt-1 flex flex-wrap gap-x-3 text-sm max-sm:mt-3 max-sm:gap-1.5 sm:pointer-coarse:mt-0">
             {season === current && <FollowTeamCalendar page={`/ftc/team/${number}`} />}
             {team.website && (
-              <a href={team.website} target="_blank" rel="noreferrer" className="tap text-sky-300 hover:underline">
-                Website ↗
+              <a href={team.website} target="_blank" rel="noreferrer" className="tap link-chip text-sky-300 hover:underline">
+                Website<span className="max-sm:hidden">&nbsp;↗</span>
               </a>
             )}
-            <a href={`https://ftcscout.org/teams/${team.number}`} target="_blank" rel="noreferrer" className="tap text-neutral-400 hover:underline">
-              FTCScout ↗
+            <a href={`https://ftcscout.org/teams/${team.number}`} target="_blank" rel="noreferrer" className="tap link-chip text-neutral-400 hover:underline">
+              FTCScout<span className="max-sm:hidden">&nbsp;↗</span>
             </a>
             {sendLogo && (
-              <a href={sendLogo} className="tap text-neutral-400 hover:underline" title="Email us your team's logo to show it here">
-                Send your logo
+              <a href={sendLogo} className="tap link-chip text-neutral-400 hover:underline" title="Email us your team's logo to show it here">
+                Send <span className="max-sm:hidden">your </span>logo
               </a>
             )}
           </div>
@@ -122,14 +135,20 @@ async function TeamContent({ params, searchParams }: Props) {
             <WorldsBadge program="ftc" season={season} team={number} />
           </Suspense>
         </div>
-        <StarButton program="ftc" number={number} />
       </header>
 
-      <Suspense fallback={<SeasonNav number={number} season={season} seasons={[season]} />}>
+      <Suspense fallback={<TeamSeasons number={number} season={season} seasons={[season]} />}>
         <Seasons number={number} season={season} current={current} />
       </Suspense>
 
-      <Card title={`Season ${ftcSeasonLabel(season)} — ${season === current ? "Record, EPA and best OPR" : "Record and best OPR"} (non-penalty)`} action={<Link href="/about#which" className="text-xs text-sky-300 hover:underline">EPA or OPR?</Link>}>
+      <Card title={
+          <>
+            <span className="sm:hidden">{ftcSeasonLabel(season)} season</span>
+            <span className="max-sm:hidden">
+              Season {ftcSeasonLabel(season)} — {season === current ? "Record, EPA and best OPR" : "Record and best OPR"} (non-penalty)
+            </span>
+          </>
+        } action={<Link href="/about#which" className="shrink-0 text-xs text-sky-300 hover:underline">EPA or OPR?</Link>}>
         <Suspense fallback={<Skeleton lines={3} />}>
           <SeasonStats team={team} season={season} current={season === current} />
         </Suspense>
@@ -182,27 +201,15 @@ async function TeamContent({ params, searchParams }: Props) {
   );
 }
 
-function SeasonNav({ number, season, seasons }: { number: number; season: number; seasons: number[] }) {
-  return (
-    <nav className="flex flex-wrap gap-1.5 max-sm:grid max-sm:grid-cols-4">
-      {seasons.map((s) => (
-        <Link
-          key={s}
-          href={`/ftc/team/${number}?season=${s}`}
-          className={`tap fill-phone rounded-md px-2.5 py-1 text-sm whitespace-nowrap max-sm:px-1 ${s === season ? "bg-orange-500/20 text-orange-200" : "bg-white/5 text-neutral-300 hover:bg-white/10"}`}
-        >
-          {ftcSeasonLabel(s)}
-        </Link>
-      ))}
-    </nav>
-  );
+function TeamSeasons({ number, season, seasons }: { number: number; season: number; seasons: number[] }) {
+  return <SeasonNav program="ftc" seasons={seasons.map((s) => ({ label: ftcSeasonLabel(s), href: `/ftc/team/${number}?season=${s}`, on: s === season }))} />;
 }
 
 /** The seasons a team played in. */
 async function Seasons({ number, season, current }: { number: number; season: number; current: number }) {
   const played = (await attempt(ftcTeamBasic(number))).data?.seasons ?? [];
   const seasons = [...new Set([current, season, ...played])].filter((s) => s >= FTC_FIRST_SEASON && s <= current).sort((a, b) => b - a);
-  return <SeasonNav number={number} season={season} seasons={seasons} />;
+  return <TeamSeasons number={number} season={season} seasons={seasons} />;
 }
 
 async function SeasonStats({ team, season, current }: { team: FtcTeamDetail; season: number; current: boolean }) {
@@ -211,16 +218,16 @@ async function SeasonStats({ team, season, current }: { team: FtcTeamDetail; sea
   const b = best.data;
   if (!b && !r?.record && !r?.scrimmages) return <Empty>No match data for this season yet.</Empty>;
   const stat = (label: string, { value, rank }: FtcBest, sub: string) => (
-    <Stat label={label} value={rank === null ? fmt(value) : <Tinted tier={tierOfRank(rank, b!.count)} v={value}>{fmt(value)}</Tinted>} sub={rank === null ? undefined : `#${rank}${sub}`} />
+    <Stat className={sub ? "max-sm:col-span-3" : "max-sm:col-span-2"} label={label} value={rank === null ? fmt(value) : <Tinted tier={tierOfRank(rank, b!.count)} v={value}>{fmt(value)}</Tinted>} sub={rank === null ? undefined : `#${rank}${sub}`} />
   );
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="grid grid-cols-6 gap-2 sm:grid-cols-5">
       {/* Scrimmages don't count, but a team that has only played those would look like its record is missing. */}
       {r && !r.record && r.scrimmages ? <RecordStat record={r.scrimmages} note="Scrimmages only, unofficial" /> : <RecordStat record={r?.record ?? null} />}
       {b && stat("Total npOPR", b.total, ` of ${b.count} worldwide`)}
       {b && stat("Auto", b.auto, "")}
       {b && stat("TeleOp", b.teleop, "")}
-      <Stat label="Events" value={team.events.length} />
+      <Stat className={b ? "max-sm:col-span-2" : "max-sm:col-span-3"} label="Events" value={team.events.length} />
       {current && (
         <Suspense fallback={null}>
           <SeasonEpa team={team.number} />
@@ -248,9 +255,9 @@ async function SeasonEpa({ team }: { team: number }) {
   const [total, auto, teleop, rank] = row;
   return (
     <>
-      <Stat label="EPA" value={<Tinted tier={tierOfRank(rank, epa.count)} v={total}>{fmt(total)}</Tinted>} sub={`#${rank} of ${epa.count} worldwide`} />
-      <Stat label="Auto EPA" value={<span title={precise(auto)}>{fmt(auto)}</span>} />
-      <Stat label="TeleOp EPA" value={<span title={precise(teleop)}>{fmt(teleop)}</span>} />
+      <Stat className="max-sm:col-span-2" label="EPA" value={<Tinted tier={tierOfRank(rank, epa.count)} v={total}>{fmt(total)}</Tinted>} sub={<>#{rank}<span className="max-sm:hidden"> of {epa.count} worldwide</span></>} />
+      <Stat className="max-sm:col-span-2" label="Auto EPA" value={<span title={precise(auto)}>{fmt(auto)}</span>} />
+      <Stat className="max-sm:col-span-2" label="TeleOp EPA" value={<span title={precise(teleop)}>{fmt(teleop)}</span>} />
     </>
   );
 }

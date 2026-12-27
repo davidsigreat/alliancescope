@@ -15,7 +15,7 @@ export { ProgramBadge } from "./ProgramBadge";
 
 export function Card({ title, children, action }: { title?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.03] p-4 sm:p-5">
+    <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400">{title}</h2>}
@@ -27,22 +27,21 @@ export function Card({ title, children, action }: { title?: ReactNode; children:
   );
 }
 
-export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+export function Stat({ label, value, sub, className = "" }: { label: string; value: ReactNode; sub?: ReactNode; className?: string }) {
   return (
-    <div className="rounded-lg bg-white/[0.04] px-3 py-2">
+    <div className={`rounded-lg bg-white/[0.04] px-3 py-2 ${className}`}>
       <div className="text-xs text-neutral-400">{label}</div>
-      <div className="text-xl font-semibold tabular-nums">{value}</div>
+      {/* A colored value lines up with its label here, rather than reaching past it like in tables. */}
+      <div className="text-xl font-semibold tabular-nums *:mx-0">{value}</div>
       {sub && <div className="text-xs text-neutral-500">{sub}</div>}
     </div>
   );
 }
 
-/** A season's wins, losses and ties. Full width on phones, where the stats sit two to a row. */
+/** A season's wins, losses and ties. Half the row on phones, where the stats' grid has six columns. */
 export function RecordStat({ record, loading = false, note }: { record: WLT | null; loading?: boolean; /** Shown in place of the share of wins. */ note?: string }) {
   return (
-    <div className="col-span-full sm:col-span-1">
-      <Stat label="Record (W-L-T)" value={record ? wltText(record) : loading ? "…" : "–"} sub={note ?? (record ? winShare(record) : undefined)} />
-    </div>
+    <Stat className="max-sm:col-span-3" label="Record (W-L-T)" value={record ? wltText(record) : loading ? "…" : "–"} sub={note ?? (record ? winShare(record) : undefined)} />
   );
 }
 

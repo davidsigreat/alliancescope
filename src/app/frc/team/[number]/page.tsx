@@ -1,10 +1,11 @@
 import { FollowTeamCalendar } from "@/components/AddToCalendar";
-import { BigFlags } from "@/components/Place";
+import { BigFlags, Place } from "@/components/Place";
 import { splitPlace } from "@/lib/flags/place";
 import { WorldsStar } from "@/components/worlds/WorldsStar";
 import { WorldsBadge } from "@/components/worlds/WorldsBadge";
 import { RaceBadge } from "@/components/race/RaceBadge";
 import { WinBanners } from "@/components/teams/WinBanners";
+import { SeasonNav } from "@/components/teams/SeasonNav";
 import { StarButton } from "@/components/teams/StarButton";
 import { HistoryCard } from "@/components/teams/HistoryCard";
 import { PercentileKey, Tinted } from "@/components/Percentile";
@@ -93,55 +94,67 @@ async function TeamContent({ params, searchParams }: Props) {
   );
   const statuses = statusesRes.data ?? {};
 
-  const where = splitPlace(place(team.city, team.state_prov, team.country));
+  const location = place(team.city, team.state_prov, team.country);
+  const where = splitPlace(location);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-sm:space-y-4">
       <Facts of={(site) => teamFacts(site, { program: "frc", number, name: team.nickname, location: place(team.city, team.state_prov, team.country), website: team.website })} />
-      <header className="flex items-start gap-4">
-        <TeamAvatar key={year} program="frc" number={number} year={year < current ? year : undefined} size={56} alt={`FRC ${number} ${team.nickname} logo`} />
-        <div className="min-w-0 flex-1">
+      <header className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-4 gap-y-3 max-sm:items-center max-sm:gap-x-3 sm:gap-y-0">
+        <TeamAvatar key={year} program="frc" number={number} year={year < current ? year : undefined} size={56} className="self-start sm:row-span-2" alt={`FRC ${number} ${team.nickname} logo`} />
+        <div className="min-w-0">
           <div className="flex items-center gap-2 text-sm text-neutral-400">
             <ProgramBadge program="frc" /> Team {team.team_number}
           </div>
-          <h1 className="text-2xl font-bold sm:text-3xl">
+          <h1 className="break-words text-xl font-bold leading-tight min-[24rem]:text-2xl sm:text-3xl">
             <WorldsStar program="frc" season={year} team={number} />
             {team.nickname}
           </h1>
-          <div className="my-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <BigFlags flags={where.flags} />
+        </div>
+        <div className="self-start sm:row-span-2">
+          <StarButton program="frc" number={number} />
+        </div>
+        <div className="min-w-0 max-sm:col-span-full sm:col-start-2">
+          <div className="flex sm:my-2 flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="max-sm:hidden">
+              <BigFlags flags={where.flags} />
+            </div>
             <div className="min-w-0 flex-1 basis-40">
-              <p className="text-neutral-400">{[where.text, team.rookie_year && `Rookie ${team.rookie_year}`].filter(Boolean).join(" · ")}</p>
+              <p className="text-neutral-400 max-sm:hidden">{[where.text, team.rookie_year && `Rookie ${team.rookie_year}`].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm text-neutral-400 sm:hidden">
+                <Place>{location}</Place>
+                {team.rookie_year && `${location && " · "}Rookie ${team.rookie_year}`}
+              </p>
               {team.school_name && <p className="break-words text-sm text-neutral-500">{team.school_name}</p>}
             </div>
           </div>
-          <div className="mt-1 flex flex-wrap gap-x-3 text-sm pointer-coarse:mt-0">
+          <div className="mt-1 flex flex-wrap gap-x-3 text-sm max-sm:mt-3 max-sm:gap-1.5 sm:pointer-coarse:mt-0">
             {year >= current && <FollowTeamCalendar page={`/frc/team/${number}`} />}
             {team.website && (
               <a
                 href={team.website}
                 target="_blank"
                 rel="noreferrer"
-                className="tap text-sky-300 hover:underline"
+                className="tap link-chip text-sky-300 hover:underline"
               >
-                Website ↗
+                Website<span className="max-sm:hidden">&nbsp;↗</span>
               </a>
             )}
             <a
               href={`https://www.thebluealliance.com/team/${number}/${year}`}
               target="_blank"
               rel="noreferrer"
-              className="tap text-neutral-400 hover:underline"
+              className="tap link-chip text-neutral-400 hover:underline"
             >
-              TBA ↗
+              TBA<span className="max-sm:hidden">&nbsp;↗</span>
             </a>
             <a
               href={`${STATBOTICS_SITE}/team/${number}`}
               target="_blank"
               rel="noreferrer"
-              className="tap text-neutral-400 hover:underline"
+              className="tap link-chip text-neutral-400 hover:underline"
             >
-              Statbotics ↗
+              Statbotics<span className="max-sm:hidden">&nbsp;↗</span>
             </a>
           </div>
           <Suspense fallback={null}>
@@ -153,30 +166,15 @@ async function TeamContent({ params, searchParams }: Props) {
             </Suspense>
           )}
         </div>
-        <StarButton program="frc" number={number} />
       </header>
 
       {years.length > 0 && (
-        <nav className="flex flex-wrap gap-1.5 max-sm:grid max-sm:grid-cols-6">
-          {years.slice(0, 12).map((y) => (
-            <Link
-              key={y}
-              href={`/frc/team/${number}?year=${y}`}
-              className={`tap fill-phone rounded-md px-2.5 py-1 text-sm max-sm:px-1 ${
-                y === year
-                  ? "bg-sky-500/20 text-sky-200"
-                  : "bg-white/5 text-neutral-300 hover:bg-white/10"
-              }`}
-            >
-              {y}
-            </Link>
-          ))}
-        </nav>
+        <SeasonNav program="frc" seasons={years.slice(0, 12).map((y) => ({ label: String(y), href: `/frc/team/${number}?year=${y}`, on: y === year }))} />
       )}
 
       <Suspense
         fallback={
-          <Card title={`${year} — Record and EPA (Statbotics)`}>
+          <Card title={<EpaTitle year={year} />}>
             <Skeleton lines={2} />
           </Card>
         }
@@ -275,6 +273,16 @@ async function FrcTeamEvent({
   );
 }
 
+/** Shorter on phones, to fit one line. */
+function EpaTitle({ year }: { year: number }) {
+  return (
+    <>
+      <span className="sm:hidden">{year} season</span>
+      <span className="max-sm:hidden">{year} — Record and EPA (Statbotics)</span>
+    </>
+  );
+}
+
 /** Loaded separately so a slow or down Statbotics never delays the rest of the page. */
 async function EpaCard({ number, year, upcoming, before }: { number: number; year: number; /** The season is still on or ahead. */ upcoming: boolean; /** The team's season before this one. */ before?: number }) {
   const [epa, cutoffs] = await Promise.all([sbTeamYear(number, year), frcCutoffs(year).catch(() => null)]);
@@ -282,7 +290,7 @@ async function EpaCard({ number, year, upcoming, before }: { number: number; yea
   const unplayed = epa?.record && epa.record.wins + epa.record.losses + epa.record.ties === 0;
   const tint = (key: string, v: number | null) => <Tinted tier={tierOf(v, cutoffs?.[key])} v={v}>{fmt(v)}</Tinted>;
   return (
-    <Card title={`${year} — Record and EPA (Statbotics)`} action={<Link href="/about#epa" className="text-xs text-sky-300 hover:underline">What is EPA?</Link>}>
+    <Card title={<EpaTitle year={year} />} action={<Link href="/about#epa" className="shrink-0 text-xs text-sky-300 hover:underline">What is EPA?</Link>}>
       {unplayed ? (
         <p className="text-sm text-neutral-400">
           No official matches in {year}
@@ -294,9 +302,10 @@ async function EpaCard({ number, year, upcoming, before }: { number: number; yea
           )}
         </p>
       ) : epa && epa.total !== null ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <div className="grid grid-cols-6 gap-2 sm:grid-cols-5">
           <RecordStat record={epa.record} />
           <Stat
+            className="max-sm:col-span-3"
             label="Total EPA"
             value={tint("epa", epa.total)}
             sub={
@@ -305,9 +314,9 @@ async function EpaCard({ number, year, upcoming, before }: { number: number; yea
                 : undefined
             }
           />
-          <Stat label="Auto" value={tint("auto", epa.auto)} />
-          <Stat label="Teleop" value={tint("teleop", epa.teleop)} />
-          <Stat label="Endgame" value={tint("endgame", epa.endgame)} />
+          <Stat className="max-sm:col-span-2" label="Auto" value={tint("auto", epa.auto)} />
+          <Stat className="max-sm:col-span-2" label="Teleop" value={tint("teleop", epa.teleop)} />
+          <Stat className="max-sm:col-span-2" label="Endgame" value={tint("endgame", epa.endgame)} />
           {cutoffs?.epa && (
             <div className="col-span-full pt-1">
               <PercentileKey note={`among all ${year} teams`} />

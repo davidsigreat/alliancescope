@@ -48,6 +48,20 @@ body {
   }
 }
 
+/* A link at the top of a page: plain text, but a button on phones, where a row of them fills the width. */
+@utility link-chip {
+  @media (width < 40rem) {
+    display: inline-flex;
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-md);
+    background: rgb(255 255 255 / 0.05);
+    padding: 0.25rem 0.5rem;
+    white-space: nowrap;
+  }
+}
+
 /* A small text link: takes a finger's worth of space on touch screens without pushing its neighbors away. */
 @utility tap-text {
   @media (pointer: coarse) {
@@ -69,7 +83,7 @@ body {
 
 /* The parts of a match row (MatchTable.tsx). On phones the alliances stack, each with its score beside it. */
 @utility match-row {
-  @apply max-sm:mb-1.5 max-sm:grid max-sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] max-sm:gap-x-1 max-sm:gap-y-0.5;
+  @apply max-sm:mb-1.5 max-sm:grid max-sm:grid-cols-[2.75rem_minmax(0,1fr)_auto] max-sm:gap-x-1 max-sm:gap-y-0.5;
 }
 @utility match-name {
   @apply whitespace-nowrap px-2 py-1 text-center max-sm:row-span-2 max-sm:self-center max-sm:px-0 sm:w-20;

@@ -46,9 +46,9 @@ export function TeamEventCard({ ev, team, status }: { ev: NEvent; team: number; 
     .map((m) => ({ ...matchRow(m, `${ev.basePath}/matches/${m.slug}`), group: group(m) }));
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
-      <div className="grid gap-5 lg:grid-cols-[17rem_1fr]">
-        <div className="space-y-4">
+    <section className="rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:p-4">
+      <div className="grid gap-3 sm:gap-5 lg:grid-cols-[17rem_1fr]">
+        <div className="space-y-4 max-sm:space-y-3">
           <div>
             <Link href={ev.basePath} className="text-lg font-bold leading-tight text-sky-300 hover:underline">
               {ev.name}
@@ -92,7 +92,7 @@ export function TeamEventCard({ ev, team, status }: { ev: NEvent; team: number; 
               </Link>
               <span className="text-right tabular-nums">
                 <b title={precise(sos)}>{signed(sos)}</b>
-                <span className="block whitespace-nowrap text-xs text-neutral-500">#{sosRank(sosOf, sos)} hardest of {sosOf.filter((v) => v !== null).length}</span>
+                <span className="whitespace-nowrap text-xs text-neutral-500 max-sm:ml-2 sm:block">#{sosRank(sosOf, sos)} hardest of {sosOf.filter((v) => v !== null).length}</span>
               </span>
             </div>
           )}
@@ -125,7 +125,8 @@ export function TeamEventCard({ ev, team, status }: { ev: NEvent; team: number; 
             </div>
           )}
 
-          {status && <p className="border-t border-white/10 pt-3 text-xs text-neutral-500">{status}</p>}
+          {/* Phones skip it once the event is over: it repeats what's above. */}
+          {status && <p className={`${ev.live ? "" : "max-sm:hidden"} border-t border-white/10 pt-3 text-xs text-neutral-500`}>{status}</p>}
         </div>
 
         <div className="min-w-0">

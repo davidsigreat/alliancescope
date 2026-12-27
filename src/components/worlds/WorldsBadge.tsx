@@ -14,10 +14,16 @@ export async function WorldsBadge({ program, season, team }: { program: Program;
   return (
     <Link
       href={worldsHref(program, season, "", key)}
-      className="tap mt-2 inline-flex max-w-full rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-sm text-amber-200 hover:bg-amber-400/20"
+      className="tap mt-2 inline-flex max-w-full max-sm:w-full max-sm:justify-center rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-sm text-amber-200 hover:bg-amber-400/20"
     >
-      {went ? "Went to Worlds" : "Earned a Worlds spot"}
-      {key !== "other" && key !== "pre" && ` · ${title}`}
+      {went ? (
+        "Went to Worlds"
+      ) : (
+        <>
+          <span className="max-sm:hidden">Earned a&nbsp;</span>Worlds spot
+        </>
+      )}
+      {key !== "other" && key !== "pre" && <>&nbsp;· {title}</>}
     </Link>
   );
 }

@@ -13,7 +13,7 @@ export async function RaceBadge({ season, team }: { season: number; team: number
   const { board, team: t } = found;
   const where = gap === 0 ? "at" : `${Math.abs(gap)} ${Math.abs(gap) === 1 ? "point" : "points"} ${gap > 0 ? "above" : "below"}`;
   return (
-    <Link href={raceHref(season, board.key, team)} className="tap mt-2 inline-flex max-w-full rounded-md border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-sm text-sky-200 hover:bg-sky-400/20">
+    <Link href={raceHref(season, board.key, team)} className="tap mt-2 inline-flex max-w-full max-sm:w-full max-sm:justify-center rounded-md border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-sm text-sky-200 hover:bg-sky-400/20">
       Race to Worlds: #{t.rank}, {where} the line
     </Link>
   );
