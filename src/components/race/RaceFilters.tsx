@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { Loading } from "@/components/Loading";
 import { Select } from "@/components/Pick";
 import { raceHref } from "@/lib/race/href";
 
@@ -26,9 +27,10 @@ export function RaceFilters({ season, seasons, group, groups }: { season: number
           </option>
         ))}
       </Select>
-      <span aria-live="polite" className="self-end pb-1.5 text-sm text-neutral-500 empty:hidden">
+      <span aria-live="polite" className="sr-only">
         {pending ? "Loading…" : ""}
       </span>
+      {pending && <Loading />}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import Link from "@/components/Link";
 import { Place } from "@/components/Place";
+import { Loading } from "@/components/Loading";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { TeamAvatar } from "@/components/TeamAvatar";
@@ -170,7 +171,8 @@ export function TeamTable({
   const th = "border-b border-white/10 py-2 font-medium";
 
   return (
-    <div className={sorting ? "opacity-60 transition-opacity" : ""}>
+    <div>
+      {sorting && <Loading />}
       <div className="mb-3 flex flex-wrap items-center gap-3 text-sm max-sm:gap-1.5">
         {catalog.breakdown.length > 0 && (
           <div className="flex gap-1.5 max-sm:grow-2" role="group" aria-label="View">

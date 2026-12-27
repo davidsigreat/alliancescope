@@ -116,6 +116,88 @@ body {
   }
 }
 
+/* Something is loading (Loading.tsx): a bar runs along the top, the old page dims and what was tapped pulses.
+   The short waits keep quick page changes from flickering. */
+.load-bar,
+.load-pill {
+  display: none;
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+}
+.load-bar {
+  inset: 0 0 auto;
+  height: 3px;
+  overflow: hidden;
+  background: rgb(56 189 248 / 0.2);
+}
+.load-bar::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--color-sky-400);
+  animation: load-run 1.1s ease-in-out infinite;
+}
+.load-pill {
+  left: 50%;
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  translate: -50%;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 9999px;
+  background: #14171f;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  box-shadow: 0 10px 25px rgb(0 0 0 / 0.5);
+}
+body:has([data-loading]) {
+  .load-bar {
+    display: block;
+    animation: load-in 0.15s 0.08s both;
+  }
+  .load-pill {
+    display: flex;
+    animation: load-in 0.2s 0.5s both;
+  }
+  main {
+    opacity: 0.55;
+    transition: opacity 0.2s 0.12s;
+  }
+}
+a:has(> [data-loading]) {
+  animation: load-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes load-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes load-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@keyframes load-pulse {
+  to {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-bar::after {
+    width: 100%;
+    animation: none;
+  }
+  a:has(> [data-loading]) {
+    animation: none;
+  }
+}
+
 /* Swiping a wide table shouldn't also go back a page. */
 .overflow-x-auto {
   overscroll-behavior-x: contain;

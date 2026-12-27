@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { Loading } from "@/components/Loading";
 import { Pick, RegionPick, Select } from "@/components/Pick";
 import { eventQueryString, STATUSES, type EventFilters, type Option } from "@/lib/events/filters";
 import { countryOf } from "@/lib/regions/list";
@@ -88,9 +89,10 @@ export function EventFilterBar({
           Clear filters
         </button>
       )}
-      <span aria-live="polite" className="self-end pb-1.5 text-sm text-neutral-500 empty:hidden">
+      <span aria-live="polite" className="sr-only">
         {pending ? "Loading…" : ""}
       </span>
+      {pending && <Loading />}
     </div>
   );
 }

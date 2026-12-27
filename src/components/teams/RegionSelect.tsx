@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { Loading } from "@/components/Loading";
 import { RegionPick } from "@/components/Pick";
 import { countryOf, REGIONS, WHOLE, type Region } from "@/lib/regions/list";
 
@@ -22,7 +23,10 @@ export function RegionSelect({ value }: { value: string }) {
         states={options(REGIONS.filter((r) => r.state && countryOf(r.slug) === country))}
         onChange={(slug) => start(() => router.push(slug ? `/teams?region=${slug}` : "/teams", { scroll: false }))}
       />
-      {pending && <span className="self-end pb-1.5 text-sm text-neutral-500">Loading…</span>}
+      <span aria-live="polite" className="sr-only">
+        {pending ? "Loading…" : ""}
+      </span>
+      {pending && <Loading />}
     </div>
   );
 }

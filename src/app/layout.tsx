@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "@/components/Link";
+import { LoadingBar } from "@/components/Loading";
 import { Logo } from "@/components/Logo";
 import { ReportLink } from "@/components/ReportLink";
 import { SearchBox } from "@/components/SearchBox";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: `${movedScript()};${myTeamsScript()}` }} />
       </head>
       <body className="flex min-h-full flex-col">
+        <LoadingBar />
         <header className="sticky top-0 z-10 [@media(max-height:480px)]:static border-b border-white/10 bg-[#0b0d12]/90 backdrop-blur">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 pointer-coarse:gap-y-0.5 pointer-coarse:pb-1 sm:flex-nowrap pointer-coarse:sm:pb-2.5">
             <Link href="/" className="flex items-center gap-1.5 text-lg font-bold tracking-tight pointer-coarse:min-h-10">

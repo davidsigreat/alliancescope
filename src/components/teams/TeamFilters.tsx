@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { Loading } from "@/components/Loading";
 import { listQueryString, type ListQuery, type Opt } from "@/lib/teams/filters";
 
 /**
@@ -103,7 +104,10 @@ export function TeamFilters({
           Clear
         </button>
       )}
-      {pending && <span className="pb-1.5 text-sm text-neutral-500">Loading…</span>}
+      <span aria-live="polite" className="sr-only">
+        {pending ? "Loading…" : ""}
+      </span>
+      {pending && <Loading />}
     </div>
   );
 }

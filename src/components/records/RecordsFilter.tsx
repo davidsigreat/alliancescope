@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { Loading } from "@/components/Loading";
 import { Select } from "@/components/Pick";
 import { recordsHref } from "@/lib/records/href";
 
@@ -18,9 +19,10 @@ export function RecordsFilter({ program, season, seasons }: { program: "frc" | "
           </option>
         ))}
       </Select>
-      <span aria-live="polite" className="pb-1.5 text-sm text-neutral-500 empty:hidden">
+      <span aria-live="polite" className="sr-only">
         {pending ? "Loading…" : ""}
       </span>
+      {pending && <Loading />}
     </div>
   );
 }
