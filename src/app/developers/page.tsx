@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { LIMIT } from "@/lib/api/limit";
 import { SITE_URL } from "@/lib/site";
 import { STATBOTICS_SITE } from "@/lib/statbotics-site";
 
@@ -264,7 +265,10 @@ console.log(team.name, team.rating?.value);`}</Code>
         <p>Errors have a matching HTTP status and this body:</p>
         <Code>{`{ "error": { "code": "not_found", "message": "No such team." } }`}</Code>
         <p>
-          The codes are <C>bad_request</C> (400), <C>not_found</C> (404), <C>source_unavailable</C> (502, try again in a minute) and <C>not_configured</C> (503).
+          The codes are <C>bad_request</C> (400), <C>not_found</C> (404), <C>rate_limited</C> (429), <C>source_unavailable</C> (502, try again in a minute) and <C>not_configured</C> (503).
+        </p>
+        <p>
+          Stay under {LIMIT} requests a minute. After a 429, wait the number of seconds in the <C>Retry-After</C> header before asking again.
         </p>
       </Section>
 

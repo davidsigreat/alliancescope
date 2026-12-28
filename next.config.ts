@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     // Flags don't change, so browsers can keep them instead of asking again.
     { source: "/flags/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     // The public API can be called from any site. It only serves public data and never reads cookies.
-    { source: "/api/v1/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET, HEAD, OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "*" }] },
+    { source: "/api/v1/:path*", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }, { key: "Access-Control-Allow-Methods", value: "GET, HEAD, OPTIONS" }, { key: "Access-Control-Allow-Headers", value: "*" }, { key: "Access-Control-Expose-Headers", value: "Retry-After" }] },
   ],
   turbopack: {
     rules: {

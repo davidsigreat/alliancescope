@@ -4,6 +4,7 @@ import type { Program } from "@/lib/events/filters";
 import { currentSeasons, FRC_FIRST_SEASON, FTC_FIRST_SEASON } from "@/lib/seasons";
 import { MissingTbaKeyError } from "@/lib/tba";
 import type { TeamId } from "@/lib/team-id";
+import { callerOf, RateLimit } from "./limit";
 
 /** Shared by every /api/v1 route. CORS headers are set in next.config.ts, so they're on every response. */
 
@@ -27,6 +28,19 @@ const errorResponse = (e: ApiError) =>
     { status: e.status, headers: { "Cache-Control": e.status < 500 ? "public, s-maxage=60" : "no-store" } },
   );
 
+const limit = new RateLimit();
+
+/** An answer for callers that ask too often. Never saved by the CDN, which would give it to everyone. */
+function tooMany(req: NextRequest): Response | null {
+  const caller = callerOf(req.headers);
+  const wait = caller ? limit.take(caller) : 0;
+  if (!wait) return null;
+  return Response.json(
+    { error: { code: "rate_limited", message: `Too many requests. Try again in ${wait} seconds.` } },
+    { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(wait) } },
+  );
+}
+
 type Reply = { body: object; /** Seconds the CDN may keep it. */ maxAge: number };
 
 /** Runs a handler and turns whatever it throws into the API's error format. */
@@ -34,6 +48,8 @@ export function route<C>(handler: (req: NextRequest, ctx: C) => Promise<Reply | 
   return async (req: NextRequest, ctx: C): Promise<Response> => {
     // Outside the try: during a build this stops prerendering by throwing, which must not be caught.
     await connection();
+    const refused = tooMany(req);
+    if (refused) return refused;
     try {
       const reply = await handler(req, ctx);
       if (reply instanceof Response) return reply;
