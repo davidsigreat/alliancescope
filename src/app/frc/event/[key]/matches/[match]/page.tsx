@@ -20,7 +20,7 @@ async function Body({ params }: Props) {
   const evRes = await attempt(resolveEvent({ key }));
   if (evRes.error) return <DataError error={evRes.error} />;
   if (!evRes.data) notFound();
-  const res = await attempt(loadFrcMatch(`${key.toLowerCase()}_${slug}`));
+  const res = await attempt(loadFrcMatch(evRes.data, slug));
   if (res.error) return <DataError error={res.error} />;
   if (!res.data) notFound();
   return <MatchView ev={evRes.data} m={res.data} slug={slug} />;

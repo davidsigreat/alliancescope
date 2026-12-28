@@ -5,6 +5,7 @@ import { cache } from "react";
 import { frcParts, type ScoreParts } from "./event/score-parts";
 import { firstClient } from "./first-api";
 import {
+  firstNumber,
   frcAlliances,
   frcAwards,
   frcMatches,
@@ -12,6 +13,7 @@ import {
   frcTeamInfo,
   joinMatches,
   joinTeam,
+  scoreParts,
   type RawFrcAlliance,
   type RawFrcAward,
   type RawFrcEvent,
@@ -32,6 +34,7 @@ import {
   tbaEventOprs,
   tbaEventRankings,
   tbaEventTeams,
+  tbaMatch,
   tbaTeamAvatar,
   tbaTeamUncached,
   withBonus,
@@ -221,46 +224,82 @@ export function frcEventDetail(head: FrcEventHead): FrcEventDetail {
 /** After a new score the head changes, so this only picks up late videos and corrections. */
 const LATE = 60 * 60;
 
-/** An event's matches with full score breakdowns and videos, as one entry that all its match pages share. */
-async function savedMatches(head: FrcEventHead): Promise<TbaMatchFull[]> {
+/** What the event's match list leaves out of a match. */
+export type FrcMatchMore = Pick<TbaMatchFull, "winning_alliance" | "score_breakdown" | "videos">;
+
+/**
+ * One match's breakdown and videos, asked for and saved on their own: a whole event's are about 350 KB,
+ * and each read of a saved copy costs by its size. `red` and `blue` are its scores, so a new score is
+ * looked up right away.
+ */
+async function savedMatch(key: string, first: { code: string; level: "qual" | "playoff"; n: number } | null, dates: { start: string; end: string }, red: number, blue: number): Promise<FrcMatchMore> {
   "use cache: remote";
-  const { event, scored } = head;
-  cacheTag(`frc-event:${event.key}`);
-  const life = eventLife({ start: event.start_date, end: event.end_date }, scored, Date.now());
-  cacheLife({ ...life, revalidate: Math.max(life.revalidate, LATE) });
-  return matchesOf(head, true);
+  cacheTag(`frc-event:${key.split("_")[0]}`);
+  const [tba, scores] = await Promise.all([
+    tbaMatch(key).catch((e: unknown) => {
+      if (!first) throw e;
+      return null;
+    }),
+    first ? list<RawFrcScores>("MatchScores", `/${key.slice(0, 4)}/scores/${first.code}/${first.level}?matchNumber=${first.n}`).catch(() => []) : [],
+  ]);
+  const mine = scores.find((s) => s.matchNumber === first?.n);
+  const [r, b] = [scoreParts(mine, "Red"), scoreParts(mine, "Blue")];
+  // Neither has it: better an error than saving that there's no breakdown.
+  if (!tba && !(r && b)) throw new Error("The match's details didn't load");
+  const theirs = tba && tba.alliances.red.score === red && tba.alliances.blue.score === blue ? tba.score_breakdown : null;
+  const life = eventLife(dates, true, Date.now());
+  const score_breakdown = r && b ? { red: { ...theirs?.red, ...r }, blue: { ...theirs?.blue, ...b } } : theirs;
+  cacheLife(score_breakdown ? { ...life, revalidate: Math.max(life.revalidate, LATE) } : life);
+  return {
+    // Playoff ties are decided by a tiebreaker, which only TBA tells.
+    winning_alliance: red === blue ? (tba?.winning_alliance ?? "") : red > blue ? "red" : "blue",
+    score_breakdown,
+    videos: tba?.videos ?? [],
+  };
 }
 
-async function eventMatches(key: string): Promise<TbaMatchFull[]> {
-  const head = await frcEventHead(key);
-  return head ? savedMatches(head) : [];
-}
-
-export async function frcMatch(key: string): Promise<TbaMatchFull | null> {
-  return (await eventMatches(key.split("_")[0])).find((m) => m.key === key) ?? null;
+/** A match's breakdown and videos. Null before it's played. `replayed`: FIRST shows a replay in place of this match. */
+export async function frcMatchMore(m: { key: string; redScore: number | null; blueScore: number | null }, replayed: boolean): Promise<FrcMatchMore | null> {
+  if (m.redScore === null || m.blueScore === null) return null;
+  const [event, slug] = m.key.split("_");
+  const head = await frcEventHead(event);
+  if (!head) return null;
+  const at = head.code && !replayed ? firstNumber(slug) : null;
+  const first = head.code && at && (at.level === "qual" || head.eight) ? { code: head.code, ...at } : null;
+  return savedMatch(m.key, first, { start: head.event.start_date, end: head.event.end_date }, m.redScore, m.blueScore);
 }
 
 /** What the event's match list leaves out: score splits and videos, by match ("qm12"). */
 export type FrcMatchExtras = Record<string, { red: ScoreParts | null; blue: ScoreParts | null; videos: { youtubeId: string | null; url: string }[] }>;
 
-export async function frcEventMatchExtras(key: string): Promise<FrcMatchExtras> {
+export function matchExtra(key: string, m: Pick<FrcMatchMore, "score_breakdown" | "videos">, red: number, blue: number): FrcMatchExtras[string] {
   const year = Number(key.slice(0, 4));
-  return Object.fromEntries(
-    (await eventMatches(key)).map((m) => [
-      m.key.slice(m.key.indexOf("_") + 1),
-      {
-        red: frcParts(year, m.score_breakdown?.red, m.alliances.red.score),
-        blue: frcParts(year, m.score_breakdown?.blue, m.alliances.blue.score),
-        videos: (m.videos ?? []).flatMap((v): FrcMatchExtras[string]["videos"] =>
-          v.type === "youtube"
-            ? [{ youtubeId: v.key.split("?")[0], url: `https://www.youtube.com/watch?v=${v.key.replace("?", "&")}` }]
-            : v.type === "tba"
-              ? [{ youtubeId: null, url: `https://www.thebluealliance.com/match/${m.key}` }]
-              : [],
-        ),
-      },
-    ]),
-  );
+  return {
+    red: frcParts(year, m.score_breakdown?.red, red),
+    blue: frcParts(year, m.score_breakdown?.blue, blue),
+    videos: (m.videos ?? []).flatMap((v): FrcMatchExtras[string]["videos"] =>
+      v.type === "youtube"
+        ? [{ youtubeId: v.key.split("?")[0], url: `https://www.youtube.com/watch?v=${v.key.replace("?", "&")}` }]
+        : v.type === "tba"
+          ? [{ youtubeId: null, url: `https://www.thebluealliance.com/match/${key}` }]
+          : [],
+    ),
+  };
+}
+
+/** Every match's, for the public API's lists. Only the few numbers they show are saved, not the full breakdowns. */
+async function savedExtras(head: FrcEventHead): Promise<FrcMatchExtras> {
+  "use cache: remote";
+  const { event, scored } = head;
+  cacheTag(`frc-event:${event.key}`);
+  const life = eventLife({ start: event.start_date, end: event.end_date }, scored, Date.now());
+  cacheLife({ ...life, revalidate: Math.max(life.revalidate, LATE) });
+  return Object.fromEntries((await matchesOf(head, true)).map((m) => [m.key.slice(m.key.indexOf("_") + 1), matchExtra(m.key, m, m.alliances.red.score, m.alliances.blue.score)]));
+}
+
+export async function frcEventMatchExtras(key: string): Promise<FrcMatchExtras> {
+  const head = await frcEventHead(key);
+  return head ? savedExtras(head) : {};
 }
 
 /* ---------- teams ---------- */

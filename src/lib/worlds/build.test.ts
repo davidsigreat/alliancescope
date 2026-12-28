@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { regionBySlug } from "../regions/list.ts";
-import { frcSeason, ftcFromSlots, ftcFromSources, teamsIn, worldsIn, worldsPage, worldsRegions, worldsSpot, worldsTeams, type FtcAdvancement, type FtcAdvSlot, type WorldsSeason } from "./build.ts";
+import { frcSeason, ftcFromSlots, ftcFromSources, teamsIn, worldsIn, worldsPage, worldsRegions, worldsSpots, worldsTeams, type FtcAdvancement, type FtcAdvSlot, type WorldsSeason } from "./build.ts";
 
 const slot = (team: number | null, n: number, more: Partial<FtcAdvSlot> = {}): FtcAdvSlot => ({ team, slot: n, criteria: "Points", declined: false, status: "FIRST", ...more });
 const ftcEvent = (code: string, start: string, state: string | null = "HI") => ({ code, name: `${code} Championship`, start, end: start, where: "", state, country: "USA" });
@@ -35,9 +35,9 @@ test("FTC: only the reserved spots are for Worlds, the rest are Premier Events",
 test("FTC: a declined or empty spot goes to the next team", () => {
   const s = ftc([["HI", [slot(1, 1, { declined: true }), slot(null, 2), slot(2, 3, { status: "ALREADY_ADVANCING" }), slot(3, 4), slot(4, 5), slot(5, 6)]]]);
   assert.deepEqual(s.groups[0].teams.map((t) => [t.n, t.status]), [[1, "declined"], [3, "in"], [4, "in"]]);
-  assert.equal(worldsSpot(s, 1), null);
   assert.deepEqual(worldsTeams(s), [3, 4]);
-  assert.equal(worldsSpot(s, 4)?.group.key, "HI");
+  assert.deepEqual(worldsSpots(s).teams, { 3: [0, 1], 4: [0, 1] });
+  assert.equal(worldsSpots(s).groups[0].key, "HI");
 });
 
 test("FTC: an event that's over without a list is waiting, and one that failed says so", () => {

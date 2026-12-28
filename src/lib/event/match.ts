@@ -1,14 +1,13 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { eventLife } from "@/lib/ftc-life";
-import { matchId, matchOfId, type FtcLevel } from "@/lib/ftc-convert";
-import { ftcEventHead, ftcMatchScores, type FtcEventHead } from "@/lib/ftc-first";
+import { matchOfId, type FtcLevel } from "@/lib/ftc-convert";
+import { ftcMatchScore } from "@/lib/ftc-first";
 import { sbMatchPrediction, type MatchPrediction } from "@/lib/statbotics";
-import { teamIdFromKey, type TeamId } from "@/lib/team-id";
-import { frcMatch } from "@/lib/frc-first";
+import type { TeamId } from "@/lib/team-id";
+import { frcMatchMore, matchExtra, type FrcMatchExtras } from "@/lib/frc-first";
 import { humanize } from "@/lib/humanize";
-import { loadFtcEvent } from "./ftc";
-import type { NLink } from "./types";
+import type { NEvent, NLink } from "./types";
 
 /** One match, program-neutral. */
 export type MatchDetail = {
@@ -22,6 +21,8 @@ export type MatchDetail = {
   videos: { label: string; youtubeId: string | null; url: string }[];
   prediction: MatchPrediction | null;
   external: NLink[];
+  /** FRC: its score splits and videos as the public API gives them. */
+  extra?: FrcMatchExtras[string];
 };
 export type Cell = number | string | boolean | null;
 
@@ -60,31 +61,37 @@ export function frcTitle(m: { comp_level: string; set_number: number; match_numb
   return `${name} ${m.set_number}, game ${m.match_number}`;
 }
 
-export async function loadFrcMatch(matchKey: string): Promise<MatchDetail | null> {
-  const [m, prediction] = await Promise.all([frcMatch(matchKey), sbMatchPrediction(matchKey)]);
+/** "sf5m1" -> set 5, match 1. Quals have no sets: "qm12" is match 12. */
+function slotIn(slug: string) {
+  const [, comp_level = "", a, b] = /^(qm|ef|qf|sf|f)(\d+)(?:m(\d+))?$/.exec(slug) ?? [];
+  return comp_level === "qm" ? { comp_level, set_number: 1, match_number: Number(a) } : { comp_level, set_number: Number(a), match_number: Number(b ?? 1) };
+}
+
+/** Teams and scores come with the event. Only this match's breakdown, videos and prediction are looked up. */
+export async function loadFrcMatch(ev: NEvent, slug: string): Promise<MatchDetail | null> {
+  const m = ev.matches.find((x) => x.slug === slug);
   if (!m) return null;
-  const year = Number(m.event_key.slice(0, 4));
-  const score = (s: number) => (s >= 0 ? s : null);
-  const red = { teams: m.alliances.red.team_keys.map(teamIdFromKey), score: score(m.alliances.red.score) };
-  const blue = { teams: m.alliances.blue.team_keys.map(teamIdFromKey), score: score(m.alliances.blue.score) };
-  const t = m.actual_time ?? m.time;
+  const slot = slotIn(slug);
+  const replayed = slot.comp_level === "sf" && Number(ev.seasonLabel) >= 2023 && ev.matches.some((x) => x.slug === `sf${slot.set_number}m2`);
+  const [more, prediction] = await Promise.all([frcMatchMore(m, replayed), sbMatchPrediction(m.key)]);
   return {
-    title: frcTitle(m, year),
-    time: t ? new Date(t * 1000).toISOString() : null,
-    red,
-    blue,
-    winner: m.winning_alliance ? m.winning_alliance : winnerOf(red.score, blue.score),
-    breakdown: m.score_breakdown ? flatten(m.score_breakdown.red, m.score_breakdown.blue) : [],
-    videos: (m.videos ?? []).map((v, i) =>
+    title: frcTitle(slot, Number(ev.seasonLabel)),
+    time: m.time,
+    red: { teams: m.red, score: m.redScore },
+    blue: { teams: m.blue, score: m.blueScore },
+    winner: more?.winning_alliance || winnerOf(m.redScore, m.blueScore),
+    breakdown: more?.score_breakdown ? flatten(more.score_breakdown.red, more.score_breakdown.blue) : [],
+    videos: (more?.videos ?? []).map((v, i) =>
       v.type === "youtube"
         ? { label: `Video ${i + 1}`, youtubeId: v.key.split("?")[0], url: `https://www.youtube.com/watch?v=${v.key}` }
-        : { label: `${v.type} video`, youtubeId: null, url: v.type === "tba" ? `https://www.thebluealliance.com/match/${matchKey}` : "#" },
+        : { label: `${v.type} video`, youtubeId: null, url: v.type === "tba" ? `https://www.thebluealliance.com/match/${m.key}` : "#" },
     ),
     prediction,
     external: [
-      { label: "TBA", url: `https://www.thebluealliance.com/match/${matchKey}` },
-      { label: "Statbotics", url: `https://statbotics.popcornpenguins.com/match/${matchKey}` },
+      { label: "TBA", url: `https://www.thebluealliance.com/match/${m.key}` },
+      { label: "Statbotics", url: `https://statbotics.popcornpenguins.com/match/${m.key}` },
     ],
+    extra: more ? matchExtra(m.key, more, m.redScore!, m.blueScore!) : undefined,
   };
 }
 
@@ -94,14 +101,15 @@ export async function loadFrcMatch(matchKey: string): Promise<MatchDetail | null
 const NOT_A_SCORE = new Set(["alliance", "team"]);
 type Sides = { red: Record<string, unknown>; blue: Record<string, unknown> };
 
-/** Every match's score breakdown. Saved by the event's `head`, like the event itself. */
-async function cachedFtcScores(head: FtcEventHead): Promise<Record<number, Sides>> {
+/** One match's score breakdown. `score` is only here so that a new one is looked up right away. */
+async function cachedFtcScore(season: number, code: string, id: number, dates: { start: string; end: string }, score: string): Promise<Sides | null> {
   "use cache: remote";
-  cacheTag(`ftc-event:${head.season}:${head.code}`);
-  const life = eventLife(head, head.scored, Date.now());
-  // A new result changes the head, so there's no need to look again before that.
-  cacheLife({ ...life, revalidate: Math.max(life.revalidate, 60 * 60) });
-  return Object.fromEntries(await ftcMatchScores(head));
+  void score;
+  cacheTag(`ftc-event:${season}:${code}`);
+  const sides = await ftcMatchScore(season, code, id);
+  const life = eventLife(dates, true, Date.now());
+  cacheLife(sides ? { ...life, revalidate: Math.max(life.revalidate, 60 * 60) } : life);
+  return sides;
 }
 
 export function ftcTitle(m: { level: FtcLevel; series: number; matchNum: number }): string {
@@ -117,14 +125,11 @@ export function ftcTitle(m: { level: FtcLevel; series: number; matchNum: number 
   }
 }
 
-export async function loadFtcMatch(season: number, code: string, id: number): Promise<MatchDetail | null> {
-  const [ev, head] = await Promise.all([loadFtcEvent(season, code), ftcEventHead(season, code)]);
-  const m = ev?.matches.find((x) => x.slug === String(id));
-  if (!m || !head) return null;
+export async function loadFtcMatch(ev: NEvent, season: number, code: string, id: number): Promise<MatchDetail | null> {
+  const m = ev.matches.find((x) => x.slug === String(id));
+  if (!m) return null;
   const at = matchOfId(id);
-  const all = m.redScore === null ? {} : await cachedFtcScores(head);
-  // At an event with only a final, FIRST lists its scores as the first match of a bracket.
-  const scores = all[id] ?? (at.level === "Finals" ? all[matchId("DoubleElim", 1, at.matchNum)] : undefined);
+  const scores = m.redScore === null ? null : await cachedFtcScore(season, code, id, { start: ev.start, end: ev.end }, `${m.redScore}-${m.blueScore}`);
   const trim = (s: Record<string, unknown>) => Object.fromEntries(Object.entries(s).filter(([k]) => !NOT_A_SCORE.has(k)));
   return {
     title: `${ftcTitle(at)} · ${m.label}`,

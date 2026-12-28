@@ -20,7 +20,7 @@ async function Body({ params }: Props) {
   const evRes = await attempt(resolveEvent({ season, code }));
   if (evRes.error) return <DataError error={evRes.error} />;
   if (!evRes.data) notFound();
-  const res = await attempt(loadFtcMatch(Number(season), decodeURIComponent(code).toUpperCase(), id));
+  const res = await attempt(loadFtcMatch(evRes.data, Number(season), decodeURIComponent(code).toUpperCase(), id));
   if (res.error) return <DataError error={res.error} />;
   if (!res.data) notFound();
   return <MatchView ev={evRes.data} m={res.data} slug={String(id)} />;

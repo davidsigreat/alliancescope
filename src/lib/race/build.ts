@@ -146,12 +146,21 @@ export function buildRace(p: RaceInput): RaceBoard[] {
 /** Points above (+) or below (-) the line. Null without one, or for a team that isn't racing for a spot anymore. */
 export const gapOf = (b: Pick<RaceBoard, "line">, t: Pick<RaceTeam, "status" | "points">): number | null => (b.line === null || t.status === "in" || t.status === "declined" ? null : t.points - b.line);
 
-export function raceTeam(boards: RaceBoard[], n: number): { board: RaceBoard; team: RaceTeam } | null {
-  for (const board of boards) {
-    const team = board.teams.find((t) => t.n === n);
-    if (team) return { board, team };
+/** Each team still racing for a spot that has played: its group, rank and points from the line. */
+export type RaceGaps = Record<number, [group: string, rank: number, gap: number]>;
+
+export function raceGaps(boards: RaceBoard[]): RaceGaps {
+  const out: RaceGaps = {};
+  const seen = new Set<number>();
+  for (const b of boards) {
+    for (const t of b.teams) {
+      if (seen.has(t.n)) continue;
+      seen.add(t.n);
+      const gap = t.played > 0 ? gapOf(b, t) : null;
+      if (gap !== null) out[t.n] = [b.key, t.rank, gap];
+    }
   }
-  return null;
+  return out;
 }
 
 /** A team in a list of every group's. */

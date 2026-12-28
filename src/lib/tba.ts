@@ -232,6 +232,11 @@ async function get_tbaEventMatchesFull(key: string): Promise<TbaMatchFull[]> {
   return (await tba<TbaMatchFull[]>(`/event/${key}/matches`)) ?? [];
 }
 
+/** One match with its score breakdown and videos. Not cached here: frc-first.ts caches what it takes from it. */
+async function get_tbaMatch(key: string) {
+  return tba<TbaMatchFull>(`/match/${key}`);
+}
+
 /** Of the score breakdowns, keeps only the bonus RP flags. */
 export function withBonus(key: string, raw: TbaMatchFull[]): TbaEventMatches {
   const year = Number(key.slice(0, 4));
@@ -369,6 +374,7 @@ export const tbaTeamMatches = withKey(get_tbaTeamMatches);
 export const tbaEvent = withKey(get_tbaEvent);
 export const tbaEventTeams = withKey(get_tbaEventTeams);
 export const tbaEventMatchesFull = withKey(get_tbaEventMatchesFull);
+export const tbaMatch = withKey(get_tbaMatch);
 export const tbaTeamAvatar = withKey(get_tbaTeamAvatar);
 export const tbaEventRankings = withKey(get_tbaEventRankings);
 export const tbaEventOprs = withKey(get_tbaEventOprs);

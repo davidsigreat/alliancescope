@@ -14,10 +14,8 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
   try {
-    const [ev, m] = await Promise.all([
-      loadAnyEvent(program as "frc" | "ftc", id.season, id.code),
-      match === null ? null : program === "frc" ? loadFrcMatch(`${id.id}_${match}`) : loadFtcMatch(id.season, id.code, Number(match)),
-    ]);
+    const ev = await loadAnyEvent(program as "frc" | "ftc", id.season, id.code);
+    const m = !ev || match === null ? null : await (program === "frc" ? loadFrcMatch(ev, match) : loadFtcMatch(ev, id.season, id.code, Number(match)));
     if (!ev || (match !== null && !m)) return Response.json({ error: "not found" }, { status: 404 });
     // A match's page checks its event too (see MatchView), so one request covers both.
     const version = versionOf(match === null ? ev : [ev, m]);

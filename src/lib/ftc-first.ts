@@ -7,6 +7,7 @@ import {
   levelOf,
   logoFiles,
   matchId,
+  matchOfId,
   remoteStandings,
   standings,
   toAwards,
@@ -156,19 +157,19 @@ export async function ftcEventDetail({ season, code, remote, timezone, scored }:
   };
 }
 
-/** Every number FIRST has for each match, by the match's id. */
-export async function ftcMatchScores(head: FtcEventHead): Promise<Map<number, { red: Record<string, unknown>; blue: Record<string, unknown> }>> {
-  const { season, code } = head;
-  const both = await Promise.all(["qual", "playoff"].map((level) => list<"matchScores", RawScores>("matchScores", `/${season}/scores/${code}/${level}`)));
-
-  return new Map(
-    both.flat().flatMap((s) => {
-      const level = levelOf(s.matchLevel);
-      const side = (color: string) => s.alliances?.find((a) => a.alliance === color);
-      const [red, blue] = [side("Red"), side("Blue")];
-      return level && red && blue ? [[matchId(level, s.matchSeries ?? 0, s.matchNumber), { red, blue }] as const] : [];
-    }),
-  );
+/** Every number FIRST has for one match, by its id (see matchId). Null if it has none. FIRST can pick out a single qual, but gives playoffs all at once. */
+export async function ftcMatchScore(season: number, code: string, id: number): Promise<{ red: Record<string, unknown>; blue: Record<string, unknown> } | null> {
+  const at = matchOfId(id);
+  const path = `/${season}/scores/${code}/` + (at.level === "Quals" ? `qual?matchNumber=${at.matchNum}` : "playoff");
+  const all = new Map((await list<"matchScores", RawScores>("matchScores", path)).flatMap((s) => {
+    const level = levelOf(s.matchLevel);
+    return level ? [[matchId(level, s.matchSeries ?? 0, s.matchNumber), s] as const] : [];
+  }));
+  // At an event with only a final, FIRST lists its scores as the first match of a bracket.
+  const found = all.get(id) ?? (at.level === "Finals" ? all.get(matchId("DoubleElim", 1, at.matchNum)) : undefined);
+  const side = (color: string) => found?.alliances?.find((a) => a.alliance === color);
+  const [red, blue] = [side("Red"), side("Blue")];
+  return red && blue ? { red, blue } : null;
 }
 
 /** The teams signed up for an event. Not cached here: the Worlds list caches what it builds from this. */

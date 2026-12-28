@@ -84,6 +84,20 @@ function slotOf(level: "qual" | "playoff", n: number): Slot {
   return { comp_level: "f", set_number: 1, match_number: n - BRACKET };
 }
 
+/** A match's number at FIRST from its TBA id ("qm12", "sf5m1", "f1m2"), or null for one FIRST doesn't number. The reverse of slotOf, so playoffs must be a bracket of eight alliances. */
+export function firstNumber(slug: string): { level: "qual" | "playoff"; n: number } | null {
+  const [, level, a, b] = /^(qm|sf|f)(\d+)(?:m(\d+))?$/.exec(slug) ?? [];
+  if (level === "qm") return { level: "qual", n: Number(a) };
+  if (level === "sf") return b === "1" ? { level: "playoff", n: Number(a) } : null;
+  return level === "f" && b ? { level: "playoff", n: BRACKET + Number(b) } : null;
+}
+
+/** One side's score details from FIRST. */
+export function scoreParts(scores: RawFrcScores | undefined, color: "Red" | "Blue"): Record<string, unknown> | undefined {
+  const found = scores?.alliances.find((a) => a.alliance === color);
+  return found && Object.fromEntries(Object.entries(found).filter(([k]) => k !== "alliance"));
+}
+
 /** A schedule with results. Playoffs must be a bracket of eight alliances (2023 on). */
 export function frcMatches(eventKey: string, level: "qual" | "playoff", list: RawFrcMatch[], scores: RawFrcScores[], timeZone: string | null): TbaMatchFull[] {
   const unix = (local: string | null) => {
@@ -104,11 +118,8 @@ export function frcMatches(eventKey: string, level: "qual" | "playoff", list: Ra
       team_keys: teams.map((t) => teamKey(t.teamNumber!)),
       surrogate_team_keys: teams.filter((t) => t.surrogate).map((t) => teamKey(t.teamNumber!)),
     });
-    const breakdown = (color: string) => {
-      const found = byNumber.get(m.matchNumber)?.alliances.find((a) => a.alliance === color);
-      return found && Object.fromEntries(Object.entries(found).filter(([k]) => k !== "alliance"));
-    };
-    const [redParts, blueParts] = [breakdown("Red"), breakdown("Blue")];
+    const detail = byNumber.get(m.matchNumber);
+    const [redParts, blueParts] = [scoreParts(detail, "Red"), scoreParts(detail, "Blue")];
     const id = slot.comp_level === "qm" ? `qm${slot.match_number}` : `${slot.comp_level}${slot.set_number}m${slot.match_number}`;
     return [
       {

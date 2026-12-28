@@ -1,16 +1,16 @@
 import Link from "@/components/Link";
 import { attempt } from "@/components/ui";
-import { worldsSpot, type Program } from "@/lib/worlds/build";
+import type { Program } from "@/lib/worlds/build";
 import { worldsHref } from "@/lib/worlds/href";
-import { loadWorlds } from "@/lib/worlds/load";
+import { loadWorldsSpots } from "@/lib/worlds/load";
 
 /** On a team's page: that it earned a Worlds spot this season, and where. Nothing if it didn't, or the list can't load. */
 export async function WorldsBadge({ program, season, team }: { program: Program; season: number; team: number }) {
-  const list = (await attempt(loadWorlds(program, season))).data;
-  const spot = list && worldsSpot(list, team);
+  const list = (await attempt(loadWorldsSpots(program, season))).data;
+  const spot = list?.teams[team];
   if (!spot) return null;
-  const went = list.checked && spot.team.status === "in";
-  const { key, title } = spot.group;
+  const went = list.checked && spot[1] === 1;
+  const { key, title } = list.groups[spot[0]];
   return (
     <Link
       href={worldsHref(program, season, "", key)}

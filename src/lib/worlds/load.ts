@@ -7,7 +7,7 @@ import { ftcEvents, ftcEventTeamNumbers } from "@/lib/ftc-first";
 import { ftcAllTeams } from "@/lib/ftcscout";
 import { currentSeasons, ftcSeasonFor, frcSeasonFor } from "@/lib/seasons";
 import { hasTbaKey, MissingTbaKeyError, tbaDistrictAdvancement, tbaDistricts, tbaEvents, tbaRegionalAdvancement, tbaSeasonTeams } from "@/lib/tba";
-import { frcSeason, ftcFromSlots, ftcFromSources, type FtcAdvancement, type Program, type WorldsSeason } from "./build";
+import { frcSeason, ftcFromSlots, ftcFromSources, type FtcAdvancement, type Program, type WorldsSeason, worldsSpots, type WorldsSpots } from "./build";
 
 /** The Blue Alliance has how regional teams qualified from this year on. */
 const FRC_WORLDS_FIRST = 2025;
@@ -107,11 +107,33 @@ export async function worldsSeasons(program: Program): Promise<number[]> {
   return Array.from({ length: Math.max(0, now[program] - first + 1) }, (_, i) => now[program] - i);
 }
 
-/** In memory too: every team page looks its team up in this large list. */
+/** In memory too, because it's large. */
 async function memoryWorlds(program: Program, season: number): Promise<WorldsSeason> {
   "use cache";
   cacheLife(MEMORY_LIFE);
   return program === "frc" ? frcWorlds(season) : ftcWorlds(season);
+}
+
+/** Just what a team page's badge needs, so it doesn't read the whole list. */
+async function savedSpots(program: Program, season: number): Promise<WorldsSpots> {
+  "use cache: remote";
+  const list = await memoryWorlds(program, season);
+  cacheLife(list.groups.some((g) => g.progress === "error") ? PARTIAL : season < (program === "frc" ? frcSeasonFor : ftcSeasonFor)(new Date()) ? seasonLife(true) : ACTIVE);
+  return worldsSpots(list);
+}
+
+async function memorySpots(program: Program, season: number): Promise<WorldsSpots> {
+  "use cache";
+  cacheLife(MEMORY_LIFE);
+  return savedSpots(program, season);
+}
+
+/** Where each team earned its Worlds spot in a season, or null for seasons without a list. */
+export async function loadWorldsSpots(program: Program, season: number): Promise<WorldsSpots | null> {
+  if (!(await worldsSeasons(program)).includes(season)) return null;
+  if (program === "frc" && !hasTbaKey()) throw new MissingTbaKeyError();
+  if (program === "ftc" && !hasFtcKey()) throw new MissingFtcKeyError();
+  return memorySpots(program, season);
 }
 
 /** Who earned a Worlds spot in a season, or null for seasons without a list. */

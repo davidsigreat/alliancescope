@@ -1,11 +1,11 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { LIST_LIFE, seasonLife } from "@/lib/ftc-life";
+import { LIST_LIFE, MEMORY_LIFE, seasonLife } from "@/lib/ftc-life";
 import { place } from "@/lib/format";
 import { currentSeasons, frcSeasonFor } from "@/lib/seasons";
 import { hasTbaKey, MissingTbaKeyError, tbaDistrictRankings, tbaDistricts, tbaEvents, tbaEventTeamKeys, tbaRegionalRankings, tbaSeasonTeams } from "@/lib/tba";
 import { loadWorlds, pooled } from "@/lib/worlds/load";
-import { buildRace, type RaceBoard } from "./build";
+import { buildRace, raceGaps, type RaceBoard, type RaceGaps } from "./build";
 import { RACE_FIRST, RULES } from "./rules";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -61,6 +61,33 @@ async function cachedRace(year: number): Promise<RaceBoard[]> {
   });
 }
 
+/** In memory too: it's about 500 KB, and each read of a saved copy costs by its size. */
+async function memoryRace(year: number): Promise<RaceBoard[]> {
+  "use cache";
+  cacheLife(MEMORY_LIFE);
+  return cachedRace(year);
+}
+
+/** Just what a team page's badge needs, so it doesn't read the whole race. */
+async function savedGaps(year: number): Promise<RaceGaps> {
+  "use cache: remote";
+  cacheLife(year < frcSeasonFor(new Date()) ? seasonLife(true) : LIST_LIFE);
+  return raceGaps(await memoryRace(year));
+}
+
+async function memoryGaps(year: number): Promise<RaceGaps> {
+  "use cache";
+  cacheLife(MEMORY_LIFE);
+  return savedGaps(year);
+}
+
+/** How far each team is from a Worlds spot, or null for seasons without a race. */
+export async function loadRaceGaps(year: number): Promise<RaceGaps | null> {
+  if (!(await raceSeasons()).includes(year)) return null;
+  if (!hasTbaKey()) throw new MissingTbaKeyError();
+  return memoryGaps(year);
+}
+
 /** Newest first. */
 export async function raceSeasons(): Promise<number[]> {
   const { frc } = await currentSeasons();
@@ -72,5 +99,5 @@ export async function loadRace(year: number): Promise<RaceBoard[] | null> {
   if (!(await raceSeasons()).includes(year)) return null;
   // Checked out here because errors lose their type inside "use cache".
   if (!hasTbaKey()) throw new MissingTbaKeyError();
-  return cachedRace(year);
+  return memoryRace(year);
 }

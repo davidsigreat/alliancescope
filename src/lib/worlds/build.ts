@@ -267,13 +267,16 @@ export function worldsRegions(s: WorldsSeason): { value: string; label: string; 
   return [...found.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** A team's spot, unless it declined. */
-export function worldsSpot(s: WorldsSeason, n: number): { group: WorldsGroup; team: WorldsTeam } | null {
-  for (const group of s.groups) {
-    const t = group.teams.find((x) => x.n === n && x.status !== "declined");
-    if (t) return { group, team: t };
-  }
-  return null;
+/** Each team's spot, unless it declined, as its group's place in `groups` and whether it went. */
+export type WorldsSpots = { checked: boolean; groups: { key: string; title: string }[]; teams: Record<number, [group: number, went: 0 | 1]> };
+
+export function worldsSpots(s: WorldsSeason): WorldsSpots {
+  const teams: WorldsSpots["teams"] = {};
+  const groups = s.groups.filter((g) => g.teams.some((t) => t.status !== "declined"));
+  groups.forEach((g, i) => {
+    for (const t of g.teams) if (t.status !== "declined") teams[t.n] ??= [i, t.status === "in" ? 1 : 0];
+  });
+  return { checked: s.checked, groups: groups.map(({ key, title }) => ({ key, title })), teams };
 }
 
 export type WorldsPage = { groups: WorldsGroup[]; /** Where the next page starts; null at the end. */ next: number | null };

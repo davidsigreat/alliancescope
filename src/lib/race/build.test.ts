@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FrcEventInfo, WorldsGroup, WorldsSeason } from "../worlds/build.ts";
-import { buildRace, gapOf, raceTeam, type PointsRow, type RaceInput, findElsewhere, isFound, raceIndex, raceTotals, type RaceBoard } from "./build.ts";
+import { buildRace, gapOf, raceGaps, type PointsRow, type RaceInput, findElsewhere, isFound, raceIndex, raceTotals, type RaceBoard } from "./build.ts";
 import { RULES } from "./rules.ts";
 
 const event = (key: string, type: number, start: string, more: Partial<FrcEventInfo> = {}): FrcEventInfo => ({ key, name: key, start, end: start, where: "", state: null, country: "USA", type, district: null, ...more });
@@ -64,11 +64,12 @@ test("without announced spots there are points but no line", () => {
 test("districts have their own spots, and their championship isn't one of a team's two events", () => {
   const events = [event("d1", 1, "2027-03-01", { district: "2027xx" }), event("dc", 2, "2027-04-10", { district: "2027xx" })];
   const boards = race({ events, districts: [{ key: "2027xx", name: "FIRST Xx", rows: [row(20, 1, 200, ["d1", "dc"]), row(21, 2, 60, ["d1"]), row(22, 3, 50, ["d1"])] }], worlds: worlds([group("2027xx", [[21, "Impact Award", "in"]])]) });
-  const found = raceTeam(boards, 21)!;
-  assert.equal(found.board.key, "xx");
+  const board = boards.find((b) => b.key === "xx")!;
+  const found = { board, team: board.teams.find((t) => t.n === 21)! };
   assert.deepEqual([found.team.status, found.team.how], ["in", "Impact Award"]);
   assert.deepEqual(found.board.teams.map((t) => [t.n, t.status, t.played]), [[20, "line", 1], [21, "in", 1], [22, "out", 1]]);
-  assert.equal(raceTeam(boards, 999), null);
+  // 21 has its spot already, so only the others are still racing.
+  assert.deepEqual([raceGaps(boards)[20], raceGaps(boards)[21], raceGaps(boards)[22]], [["xx", 1, 0], undefined, ["xx", 3, -150]]);
 });
 
 test("the 2027 spots add up to what FIRST announced", () => {

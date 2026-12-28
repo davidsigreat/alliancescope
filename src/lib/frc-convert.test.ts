@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { awardType, frcAlliances, frcAwards, frcMatches, frcTeamInfo, joinMatches, joinTeam, type RawFrcMatch } from "./frc-convert.ts";
+import { awardType, firstNumber, frcAlliances, frcAwards, frcMatches, frcTeamInfo, joinMatches, joinTeam, type RawFrcMatch } from "./frc-convert.ts";
 
 const raw = (matchNumber: number, red: number | null, blue: number | null, over: Partial<RawFrcMatch> = {}): RawFrcMatch => ({
   matchNumber,
@@ -83,4 +83,15 @@ test("TBA fills in what FIRST left empty about a team", () => {
   const first = frcTeamInfo({ teamNumber: 254, nameShort: "The Cheesy Poofs", nameFull: "x", schoolName: "Bellarmine", city: "San Jose", stateProv: "California", country: "USA", website: "", rookieYear: 1999 });
   const joined = joinTeam(first, { ...first, nickname: "Old name", website: "https://team254.com" })!;
   assert.deepEqual([joined.nickname, joined.website], ["The Cheesy Poofs", "https://team254.com"]);
+});
+
+test("a match's number at FIRST comes from its TBA id", () => {
+  assert.deepEqual(firstNumber("qm12"), { level: "qual", n: 12 });
+  for (const n of [1, 13, 14, 16]) {
+    const [m] = convert("playoff", [raw(n, 40, 30)]);
+    assert.deepEqual(firstNumber(m.key.split("_")[1]), { level: "playoff", n });
+  }
+  // A replay, and a level a bracket doesn't have.
+  assert.equal(firstNumber("sf5m2"), null);
+  assert.equal(firstNumber("qf1m1"), null);
 });
