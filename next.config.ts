@@ -1,10 +1,13 @@
 import type { NextConfig } from "next";
+import { OLD_HOSTS, ORIGIN } from "./src/lib/site";
 
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
   redirects: () => [
+    // Everything on the site's earlier addresses, API included. The host sends these itself, so a crawler there costs no page.
+    ...OLD_HOSTS.map((host) => ({ source: "/:path*", has: [{ type: "host" as const, value: host.replaceAll(".", "\\.") }], destination: `${ORIGIN}/:path*`, permanent: true })),
     // The page's first name.
     { source: "/:program(frc|ftc)/match-prep", destination: "/:program/match-prediction", permanent: true },
     // FRC and FTC used to have separate lists. Filters in the address are passed along.

@@ -29,7 +29,7 @@ export default function Page() {
     <article className="mx-auto max-w-2xl space-y-6 text-neutral-300">
       <header>
         <h1 className="text-2xl font-bold text-neutral-50 sm:text-3xl">Privacy &amp; contact</h1>
-        <p className="mt-1 text-sm text-neutral-500">Last updated December 19, 2026</p>
+        <p className="mt-1 text-sm text-neutral-500">Last updated December 29, 2026</p>
       </header>
 
       <Section title="The short version">
@@ -48,10 +48,6 @@ export default function Page() {
           Teams you star for My Teams are saved the same way. To show their latest results, your browser asks our server for those team
           numbers, but we don&apos;t keep a list of who starred what. Your stars don&apos;t carry over to other browsers or devices.
           The teams you mark on an event&apos;s Alliance picks tab are also saved only in your browser and are never sent to us.
-        </p>
-        <p>
-          AllianceScope used to be at alliance-scope.vercel.app, and before that at scouty-omega.vercel.app. The first time you open an old
-          address, your browser copies these saved choices to alliancescope.app. The copy happens inside your browser, and our server never receives it.
         </p>
       </Section>
 

@@ -5,7 +5,6 @@ import { LoadingBar } from "@/components/Loading";
 import { Logo } from "@/components/Logo";
 import { ReportLink } from "@/components/ReportLink";
 import { SearchBox } from "@/components/SearchBox";
-import { movedScript } from "@/lib/moved";
 import { myTeamsScript } from "@/lib/my-teams-space";
 import { sharing } from "@/lib/og";
 import { CONTACT_EMAIL, SITE_URL } from "@/lib/site";
@@ -18,7 +17,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL ?? "http://localhost:3000"),
-  // Each page names its own plain address as the main one, so search engines don't list the old sites or filtered copies.
+  // Each page names its own plain address as the main one, so search engines don't list filtered copies.
   alternates: { canonical: "./" },
   ...sharing("/og/site", "AllianceScope: FRC and FTC stats in one place"),
   title: { default: "AllianceScope: FIRST Robotics stats for FRC & FTC", template: "%s · AllianceScope" },
@@ -32,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // The script below adds to this tag before React starts, which it would otherwise report as a mismatch.
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `${movedScript()};${myTeamsScript()}` }} />
+        <script dangerouslySetInnerHTML={{ __html: myTeamsScript() }} />
       </head>
       <body className="flex min-h-full flex-col">
         <LoadingBar />

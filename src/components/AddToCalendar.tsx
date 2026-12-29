@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { calendarPath, googleEventLink, googleSubscribeLink, subscribeLink, type CalendarEvent } from "@/lib/calendar";
-import { NEW_ORIGIN } from "@/lib/moved";
-import { SITE_URL } from "@/lib/site";
+import { ORIGIN, SITE_URL } from "@/lib/site";
 
 const option = "block rounded-lg bg-white/10 px-3 py-2.5 text-center text-sm font-medium text-neutral-100 hover:bg-white/15";
 
@@ -38,7 +37,7 @@ function Dialog({ title, short, note, children }: { title: string; /** The butto
 export function AddEventToCalendar({ event }: { event: CalendarEvent }) {
   return (
     <Dialog title="Add to calendar" note="Saved as all-day, since start times aren't always published. If the dates change, a saved copy doesn't.">
-      <a href={googleEventLink(SITE_URL ?? NEW_ORIGIN, event)} target="_blank" rel="noreferrer" className={option}>
+      <a href={googleEventLink(SITE_URL ?? ORIGIN, event)} target="_blank" rel="noreferrer" className={option}>
         Google Calendar ↗
       </a>
       <a href={calendarPath(event.path)} rel="nofollow" className={option}>
@@ -50,7 +49,7 @@ export function AddEventToCalendar({ event }: { event: CalendarEvent }) {
 
 /** Follows a team's events, so new ones show up by themselves. `page` is the team's page. */
 export function FollowTeamCalendar({ page }: { page: string }) {
-  const site = SITE_URL ?? NEW_ORIGIN;
+  const site = SITE_URL ?? ORIGIN;
   return (
     <Dialog
       title="Add events to calendar"
