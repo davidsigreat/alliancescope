@@ -25,7 +25,13 @@ type Ev = Pick<NEvent, "program" | "basePath" | "name" | "kind" | "start" | "end
 /** "2026 Hawaii Regional": most events come back every year under the same name. */
 export const nameWithYear = (ev: Pick<NEvent, "name" | "end">): string => (/\b20\d\d\b/.test(ev.name) ? ev.name : `${ev.end.slice(0, 4)} ${ev.name}`);
 
-export function eventPageText(ev: Ev, page: EventPageName): { title: string; description: string } {
+/** Its share picture: "/frc/event/2026hiho" -> "/og/event/frc/2026hiho" */
+export const eventImage = (ev: Pick<NEvent, "basePath">): string => ev.basePath.replace(/^\/(frc|ftc)\/event\//, "/og/event/$1/");
+
+/** What an event's title and description are made from. */
+export type EventText = Pick<NEvent, "program" | "basePath" | "name" | "start" | "end" | "location">;
+
+export function eventPageText(ev: EventText, page: EventPageName): { title: string; description: string } {
   const [label, about] = PAGES[page];
   const when = `${dateRange(ev.start, ev.end)}${ev.location ? ` · ${ev.location}` : ""}`;
   return {

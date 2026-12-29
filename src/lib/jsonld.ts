@@ -1,5 +1,4 @@
-import { nameWithYear } from "./event/seo.ts";
-import type { NEvent } from "./event/types";
+import { eventImage, eventPageText, nameWithYear, type EventText } from "./event/seo.ts";
 
 /** Facts about a page for search engines, in schema.org's words. `site` is the site's address, without a slash at the end. */
 type Facts = Record<string, unknown>;
@@ -32,7 +31,7 @@ export function teamFacts(site: string, t: { program: "frc" | "ftc"; number: num
   ];
 }
 
-export function eventFacts(site: string, ev: Pick<NEvent, "program" | "basePath" | "name" | "start" | "end" | "location">): Facts[] {
+export function eventFacts(site: string, ev: EventText): Facts[] {
   const P = ev.program.toUpperCase();
   const name = nameWithYear(ev);
   return [
@@ -42,9 +41,13 @@ export function eventFacts(site: string, ev: Pick<NEvent, "program" | "basePath"
           {
             "@type": "SportsEvent",
             name,
+            description: eventPageText(ev, "").description,
+            image: [`${site}${eventImage(ev)}`],
             sport: SPORT[ev.program],
             startDate: ev.start.slice(0, 10),
             endDate: ev.end.slice(0, 10),
+            // Our data doesn't say when one is cancelled. This is also what search engines assume without it.
+            eventStatus: "https://schema.org/EventScheduled",
             url: `${site}${ev.basePath}`,
             location: { "@type": "Place", name: ev.location, address: ev.location },
           },

@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { attempt, DataError, Skeleton } from "@/components/ui";
 import { sharing } from "@/lib/og";
-import { eventPageText, mainEventPath, type EventPageName } from "@/lib/event/seo";
+import { eventImage, eventPageText, mainEventPath, type EventPageName } from "@/lib/event/seo";
 import { eventTabs } from "@/lib/event/tabs";
 import type { NEvent } from "@/lib/event/types";
 import { EventHeader } from "./EventHeader";
@@ -32,8 +32,7 @@ export function eventMetadata<P>(resolve: Resolve<P>, fallback: (p: P) => string
       title: page === undefined ? text.title : { absolute: `${text.title} · AllianceScope` },
       description: text.description,
       ...(page === undefined ? {} : { alternates: { canonical: mainEventPath(ev, page) } }),
-      // "/frc/event/2026hiho" -> "/og/event/frc/2026hiho"
-      ...sharing(ev.basePath.replace(/^\/(frc|ftc)\/event\//, "/og/event/$1/"), text.title),
+      ...sharing(eventImage(ev), text.title),
     };
   };
 }

@@ -16,6 +16,9 @@ test("an event has its dates and place, and is left out without a place", () => 
   const [facts, trail] = eventFacts(SITE, event) as Record<string, unknown>[];
   assert.equal(facts.startDate, "2027-02-06");
   assert.equal(facts.url, `${SITE}/ftc/event/2026/USHICMP`);
+  assert.deepEqual(facts.image, [`${SITE}/og/event/ftc/2026/USHICMP`]);
+  assert.match(facts.description as string, /^2027 Hawaii Championship \(FTC\): .* Honolulu, HI, USA\.$/);
+  assert.equal(facts.eventStatus, "https://schema.org/EventScheduled");
   assert.equal((trail.itemListElement as unknown[]).length, 3);
   assert.deepEqual(eventFacts(SITE, { ...event, location: "" }).map((f) => f["@type"]), ["BreadcrumbList"]);
 });
