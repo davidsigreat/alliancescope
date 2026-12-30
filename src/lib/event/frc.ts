@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { frcEventDetail, frcEventHead, type FrcEventHead } from "@/lib/frc-first";
+import { pack, unpack, type Packed } from "@/lib/pack";
 import { sortMatches, type TbaEventMatches } from "@/lib/tba";
 import { SB_FIRST_YEAR, sbEventEpas } from "@/lib/statbotics";
 import { STATBOTICS_SITE } from "@/lib/statbotics-site";
@@ -90,7 +91,7 @@ function withExtraRobots(teams: NTeam[], seen: TeamId[]): NTeam[] {
 const REFRESH = 15 * 60;
 
 /** Saved by the event's `head`, so it's only worked out again when something changed. */
-async function cachedFrcEvent(head: FrcEventHead): Promise<NEvent> {
+async function cachedFrcEvent(head: FrcEventHead): Promise<Packed<NEvent>> {
   "use cache: remote";
   const ev = head.event;
   const key = ev.key;
@@ -249,11 +250,11 @@ async function cachedFrcEvent(head: FrcEventHead): Promise<NEvent> {
     awards: nAwards,
     notes,
   };
-  return { ...result, preview: hasPreview(result, ev.year >= Number(today.slice(0, 4))) };
+  return pack({ ...result, preview: hasPreview(result, ev.year >= Number(today.slice(0, 4))) });
 }
 
 /** Remembered while a page is being made, since its title, header and content all need the event. */
 export const loadFrcEvent = cache(async (key: string): Promise<NEvent | null> => {
   const head = await frcEventHead(key);
-  return head && cachedFrcEvent(head);
+  return head && unpack(await cachedFrcEvent(head));
 });

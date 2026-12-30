@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { fetchJson } from "@/lib/http";
 import { MEMORY_LIFE, seasonLife } from "@/lib/ftc-life";
+import { pack, unpack, type Packed } from "@/lib/pack";
 import { currentSeasons, frcSeasonFor } from "@/lib/seasons";
 import { STATBOTICS_API } from "@/lib/statbotics";
 import { PAGE_SIZE, sortInView, type ListQuery } from "./filters";
@@ -230,7 +231,7 @@ export async function frcTeamsPage(
 export type FrcSeasonRow = [number | null, number | null, number | null, number | null, number, number, number, ...number[]];
 
 /** Every team that has played in a season, by team number. */
-async function frcSeasonTable(year: number): Promise<Record<number, FrcSeasonRow>> {
+async function frcSeasonTable(year: number): Promise<Packed<Record<number, FrcSeasonRow>>> {
   "use cache: remote";
   cacheLife(seasonLife(year < frcSeasonFor(new Date())));
   const size = 1000;
@@ -260,14 +261,14 @@ async function frcSeasonTable(year: number): Promise<Record<number, FrcSeasonRow
     pages.forEach((p) => add(p ?? []));
     if ((pages[3]?.length ?? 0) < size) break;
   }
-  return out;
+  return pack(out);
 }
 
 /** In memory too, because many pages read this large table. */
 async function memorySeasonTable(year: number) {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return frcSeasonTable(year);
+  return unpack(await frcSeasonTable(year));
 }
 
 /** The latest season teams have played in, and everyone's stats in it. */

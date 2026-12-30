@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { LIST_LIFE, MEMORY_LIFE, seasonLife } from "@/lib/ftc-life";
 import { place } from "@/lib/format";
+import { pack, unpack, type Packed } from "@/lib/pack";
 import { currentSeasons, frcSeasonFor } from "@/lib/seasons";
 import { hasTbaKey, MissingTbaKeyError, tbaDistrictRankings, tbaDistricts, tbaEvents, tbaEventTeamKeys, tbaRegionalRankings, tbaSeasonTeams } from "@/lib/tba";
 import { loadWorlds, pooled } from "@/lib/worlds/load";
@@ -24,7 +25,7 @@ async function upcomingEvents(year: number): Promise<Record<number, string[]>> {
   return out;
 }
 
-async function cachedRace(year: number): Promise<RaceBoard[]> {
+async function cachedRace(year: number): Promise<Packed<RaceBoard[]>> {
   "use cache: remote";
   const past = year < frcSeasonFor(new Date());
   const [worlds, pool, districts, events, all, upcoming] = await Promise.all([
@@ -39,7 +40,7 @@ async function cachedRace(year: number): Promise<RaceBoard[]> {
   const rows = await Promise.all(districts.map((d) => tbaDistrictRankings(d.key)));
   const teams = new Map(all.map((t) => [t.n, t]));
   cacheLife(past ? seasonLife(true) : LIST_LIFE);
-  return buildRace({
+  const boards = buildRace({
     rules: RULES[year] ?? null,
     pool,
     districts: districts.map((d, i) => ({ key: d.key, name: d.display_name, rows: rows[i] })),
@@ -59,13 +60,14 @@ async function cachedRace(year: number): Promise<RaceBoard[]> {
     lookup: (n) => teams.get(n),
     today: today(),
   });
+  return pack(boards);
 }
 
 /** In memory too: it's about 500 KB, and each read of a saved copy costs by its size. */
 async function memoryRace(year: number): Promise<RaceBoard[]> {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return cachedRace(year);
+  return unpack(await cachedRace(year));
 }
 
 /** Just what a team page's badge needs, so it doesn't read the whole race. */

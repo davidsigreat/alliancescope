@@ -31,6 +31,7 @@ import { eventLife, ftcLife, isSettled, MEMORY_LIFE, seasonLife } from "./ftc-li
 import { hasFtcKey, MissingFtcKeyError, official } from "./ftc-official";
 import { ftcTeamBasic } from "./ftcscout";
 import { request, UpstreamError } from "./http";
+import { pack, unpack, type Packed } from "./pack";
 import { currentSeasons, ftcSeasonFor } from "./seasons";
 
 /**
@@ -47,18 +48,18 @@ const list = async <K extends string, T>(key: K, path: string): Promise<T[]> => 
 
 /* ---------- events ---------- */
 
-async function savedEvents(season: number): Promise<FtcEventSummary[]> {
+async function savedEvents(season: number): Promise<Packed<FtcEventSummary[]>> {
   "use cache: remote";
   cacheLife(seasonLife(season < ftcSeasonFor(new Date())));
   cacheTag(`ftc-events:${season}`);
-  return (await list<"events", RawFtcEvent>("events", `/${season}/events`)).map((e) => toEvent(e, season));
+  return pack((await list<"events", RawFtcEvent>("events", `/${season}/events`)).map((e) => toEvent(e, season)));
 }
 
 /** Kept in memory too: many pages read this large list, and each read of a saved copy costs by its size. */
 async function memoryEvents(season: number): Promise<FtcEventSummary[]> {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return savedEvents(season);
+  return unpack(await savedEvents(season));
 }
 
 /** Every event in a season (~1–2k). Used for the events list, search and "happening now". */

@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { ftcLife, MEMORY_LIFE, seasonLife } from "./ftc-life";
 import { fetchJson } from "./http";
+import { pack, unpack, type Packed } from "./pack";
 import { frcSeasonFor } from "./seasons";
 import type { PointsRow } from "./race/build";
 import type { FrcDistrict, FrcRegional } from "./worlds/build";
@@ -277,16 +278,17 @@ async function get_tbaEventAwards(key: string) {
   return (await tba<TbaAward[]>(`/event/${key}/awards`)) ?? [];
 }
 
-async function cached_tbaEvents(year: number) {
+async function cached_tbaEvents(year: number): Promise<Packed<TbaEventSimple[]>> {
   "use cache: remote";
   cacheLife(seasonLife(isPast(year)));
   cacheTag(`frc-events:${year}`);
   // TBA's short list has no weeks, so this trims the full one.
-  return ((await tba<TbaEvent[]>(`/events/${year}`)) ?? []).map(
+  const events = ((await tba<TbaEvent[]>(`/events/${year}`)) ?? []).map(
     ({ key, name, event_code, event_type, city, state_prov, country, start_date, end_date, district, week }): TbaEventSimple => ({
       key, name, event_code, event_type, city, state_prov, country, start_date, end_date, year, district: district && { key: district.key }, week,
     }),
   );
+  return pack(events);
 }
 
 /*
@@ -323,19 +325,19 @@ async function get_tbaEventTeamKeys(key: string) {
 const TEAM_PAGES = 26;
 
 /** Every team that competed in a year, with where it's from. */
-async function cached_tbaSeasonTeams(year: number): Promise<{ n: number; name: string; state: string | null; country: string | null }[]> {
+async function cached_tbaSeasonTeams(year: number): Promise<Packed<{ n: number; name: string; state: string | null; country: string | null }[]>> {
   "use cache: remote";
   cacheLife("days");
   type Simple = Pick<TbaTeam, "team_number" | "nickname" | "state_prov" | "country">;
   const pages = await Promise.all(Array.from({ length: TEAM_PAGES }, (_, i) => tba<Simple[]>(`/teams/${year}/${i}/simple`)));
-  return pages.flatMap((p) => p ?? []).map((t) => ({ n: t.team_number, name: t.nickname, state: t.state_prov, country: t.country }));
+  return pack(pages.flatMap((p) => p ?? []).map((t) => ({ n: t.team_number, name: t.nickname, state: t.state_prov, country: t.country })));
 }
 
 /** Every team and event TBA knows, by key and name. Used for search. */
 async function cached_tbaSearchIndex() {
   "use cache: remote";
   cacheLife("days");
-  return (
+  return pack(
     (await tba<{ teams: { key: string; nickname: string }[]; events: { key: string; name: string }[] }>(
       `/search_index`,
     )) ?? { teams: [], events: [] }
@@ -356,13 +358,13 @@ async function get_tbaInsights(year: number) {
 async function memory_tbaEvents(year: number) {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return cached_tbaEvents(year);
+  return unpack(await cached_tbaEvents(year));
 }
 
 async function memory_tbaSearchIndex() {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return cached_tbaSearchIndex();
+  return unpack(await cached_tbaSearchIndex());
 }
 
 export const tbaTeamUncached = withKey(get_tbaTeam);
@@ -387,7 +389,7 @@ export const tbaDistrictAdvancement = withKey(get_tbaDistrictAdvancement);
 export const tbaRegionalRankings = withKey(get_tbaRegionalRankings);
 export const tbaDistrictRankings = withKey(get_tbaDistrictRankings);
 export const tbaEventTeamKeys = withKey(get_tbaEventTeamKeys);
-export const tbaSeasonTeams = withKey(cached_tbaSeasonTeams);
+export const tbaSeasonTeams = withKey(async (year: number) => unpack(await cached_tbaSeasonTeams(year)));
 export const tbaInsights = withKey(get_tbaInsights);
 export const tbaSearchIndex = withKey(memory_tbaSearchIndex);
 

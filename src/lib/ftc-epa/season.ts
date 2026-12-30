@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { ftcEvents } from "@/lib/ftc-first";
 import { ftcLife, LIST_LIFE, MEMORY_LIFE, seasonLife } from "@/lib/ftc-life";
 import { ftcRpFields, gql } from "@/lib/ftcscout";
+import { pack, unpack, unpackText, type Packed } from "@/lib/pack";
 import { currentSeasons, ftcSeasonFor, ftcSeasonTypeSuffix } from "@/lib/seasons";
 import { isOfficialFtc, isScrimmage } from "@/lib/teams/ftc-record";
 import lastSeason from "./last-season.json";
@@ -33,18 +34,17 @@ async function loadWeek(season: number, week: Week, rate: boolean): Promise<Week
   };
 }
 
-const unpack = (m: number[]): RatedMatch => {
+const ratedMatch = (m: number[]): RatedMatch => {
   const parts = (m.length - 4) / 2;
   return { red: m.slice(0, 2), blue: m.slice(2, 4), redParts: m.slice(4, 4 + parts), blueParts: m.slice(4 + parts) };
 };
 
-/** As text, which is much quicker to save and read than thousands of small arrays. */
-async function savedWeek(season: number, week: Week, rate: boolean): Promise<string> {
+async function savedWeek(season: number, week: Week, rate: boolean): Promise<Packed<WeekResult>> {
   "use cache: remote";
   cacheTag(`ftc-season:${season}`);
   const result = await loadWeek(season, week, rate);
   cacheLife(ftcLife([{ start: week.from, end: week.to }], true, Date.now()));
-  return JSON.stringify(result);
+  return pack(result);
 }
 
 /** total, auto, teleop EPA, rank, then a rating for each bonus ranking point. An array because there are ~8,000 teams. */
@@ -73,7 +73,7 @@ function rate(season: number, matches: RatedMatch[]): FtcEpa {
   return { season, teams: rows, count: teams.size };
 }
 
-async function savedSeason(season: number): Promise<string> {
+async function savedSeason(season: number): Promise<Packed<FtcSeason>> {
   "use cache: remote";
   const now = Date.now();
   const past = season < ftcSeasonFor(new Date(now));
@@ -84,22 +84,22 @@ async function savedSeason(season: number): Promise<string> {
   const tallies = new Map<number, Tally>();
   for (const week of weeksOf(events)) {
     const recent = Date.parse(week.to) + RECENT > now;
-    const result: WeekResult = recent ? await loadWeek(season, week, !past) : JSON.parse(await savedWeek(season, week, !past));
-    for (const m of result.matches) matches.push(unpack(m));
+    const result: WeekResult = recent ? await loadWeek(season, week, !past) : unpack(await savedWeek(season, week, !past));
+    for (const m of result.matches) matches.push(ratedMatch(m));
     for (const [team, t] of Object.entries(result.tallies)) tallies.set(Number(team), addTally(tallies.get(Number(team)), t));
   }
   const ranked = [...tallies.values()].flatMap((t) => (t.o ? [t.o] : []));
   const at = [0, 1, 2].map((i) => places(ranked.map((o) => o[i])));
   const teams: FtcSeason["teams"] = {};
   for (const [team, t] of tallies) teams[team] = { ...t, o: t.o?.map((v) => round(v, 3)) ?? null, r: t.o?.map((v, i) => at[i].get(v)!) ?? null };
-  return JSON.stringify({ teams, count: ranked.length, epa: past ? null : rate(season, matches) } satisfies FtcSeason);
+  return pack({ teams, count: ranked.length, epa: past ? null : rate(season, matches) });
 }
 
-/** In memory too: this is about 1 MB, and each read of a saved copy costs by its size. */
+/** In memory too, as text: this is about 1 MB, and each read of a saved copy costs by its size. */
 async function memorySeason(season: number): Promise<string> {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return savedSeason(season);
+  return unpackText(await savedSeason(season));
 }
 
 const parsed = new Map<number, { text: string; season: FtcSeason }>();

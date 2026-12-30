@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { backOff, requestText, RETRY_MS, UpstreamError } from "./http";
 import { MEMORY_LIFE } from "./ftc-life";
+import { packText, unpackText, type Packed } from "./pack";
 import { ftcAllianceScoreType, ftcSeasonTypeSuffix } from "./seasons";
 
 /**
@@ -90,7 +91,7 @@ export async function ftcEventOprs(season: number, code: string): Promise<FtcOpr
 export type FtcTeamSummary = { number: number; name: string; city: string | null; state: string | null; country: string | null; /** Seasons it played in, oldest first. */ seasons: number[] };
 
 /** Every FTC team, one tab-separated line each: JSON for ~26,000 teams is over the cache's 2 MB limit. */
-async function ftcTeamLines(): Promise<string> {
+async function ftcTeamLines(): Promise<Packed<string>> {
   "use cache: remote";
   // One large request, for the names of teams from every season. New teams can wait a few days.
   cacheLife({ stale: 5 * 60, revalidate: 3 * 86_400, expire: 60 * 86_400 });
@@ -100,13 +101,13 @@ async function ftcTeamLines(): Promise<string> {
     [60_000],
   );
   const clean = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
-  return teamsSearch.map((t) => [t.number, clean(t.name), clean(t.location.city), clean(t.location.state), clean(t.location.country), [...new Set(t.activeSeasons)].sort((a, b) => a - b).map((s) => s - 2000).join(" ")].join("\t")).join("\n");
+  return packText(teamsSearch.map((t) => [t.number, clean(t.name), clean(t.location.city), clean(t.location.state), clean(t.location.country), [...new Set(t.activeSeasons)].sort((a, b) => a - b).map((s) => s - 2000).join(" ")].join("\t")).join("\n"));
 }
 
 async function memoryTeamLines(): Promise<string> {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return ftcTeamLines();
+  return unpackText(await ftcTeamLines());
 }
 
 let parsed: { lines: string; teams: FtcTeamSummary[] } | null = null;

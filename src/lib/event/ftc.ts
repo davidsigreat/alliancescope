@@ -13,6 +13,7 @@ import { ftcEventDetail, ftcEventHead, type FtcEventHead } from "@/lib/ftc-first
 import { ftcEventOprs, type FtcOpr } from "@/lib/ftcscout";
 import { isOver, place, spaced } from "@/lib/format";
 import { eventLife, LIVE_LIFE } from "@/lib/ftc-life";
+import { pack, unpack, type Packed } from "@/lib/pack";
 import { currentSeasons, FTC_FIRST_SEASON, ftcSeasonFor, ftcSeasonLabel } from "@/lib/seasons";
 import type { NAward, NChart, NEvent, NMatch, NRankCol, NRankRow } from "./types";
 
@@ -112,7 +113,7 @@ function isOngoing(head: FtcEventHead, now: Date): boolean {
 }
 
 /** Saved by everything in `head`, so a change in FIRST's data (see its `stamp`) makes a new copy. */
-async function cachedFtcEvent(head: FtcEventHead): Promise<NEvent> {
+async function cachedFtcEvent(head: FtcEventHead): Promise<Packed<NEvent>> {
   "use cache: remote";
   const { season, code } = head;
   cacheTag(`ftc-event:${season}:${code}`);
@@ -215,7 +216,7 @@ async function cachedFtcEvent(head: FtcEventHead): Promise<NEvent> {
     awards: awards(ev.awards, head.start),
     notes: head.remote ? [REMOTE_NOTE] : oprs === null ? [NO_OPR_NOTE] : [],
   };
-  return { ...result, preview: hasPreview(result, season >= ftcSeasonFor(new Date())) };
+  return pack({ ...result, preview: hasPreview(result, season >= ftcSeasonFor(new Date())) });
 }
 
 /** Remembered while a page is being made, since its title, header and content all need the event. */
@@ -223,5 +224,5 @@ export const loadFtcEvent = cache(async (season: number, code: string): Promise<
   // Other seasons have no matches, or aren't set up yet.
   if (season < FTC_FIRST_SEASON || season > (await currentSeasons()).ftc) return null;
   const head = await ftcEventHead(season, code);
-  return head && cachedFtcEvent(head);
+  return head && unpack(await cachedFtcEvent(head));
 });

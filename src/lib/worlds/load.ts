@@ -5,6 +5,7 @@ import { LIST_LIFE, MEMORY_LIFE, seasonLife, type Life } from "@/lib/ftc-life";
 import { FTC_SLOTS_FIRST, FTC_WORLDS_CODE, FTC_WORLDS_FIRST, ftcAdvancement, ftcAllocations, ftcSettledAdvancement, ftcWorldsSources, hasFtcKey, MissingFtcKeyError } from "@/lib/ftc-official";
 import { ftcEvents, ftcEventTeamNumbers } from "@/lib/ftc-first";
 import { ftcAllTeams } from "@/lib/ftcscout";
+import { pack, unpack, type Packed } from "@/lib/pack";
 import { currentSeasons, ftcSeasonFor, frcSeasonFor } from "@/lib/seasons";
 import { hasTbaKey, MissingTbaKeyError, tbaDistrictAdvancement, tbaDistricts, tbaEvents, tbaRegionalAdvancement, tbaSeasonTeams } from "@/lib/tba";
 import { frcSeason, ftcFromSlots, ftcFromSources, type FtcAdvancement, type Program, type WorldsSeason, worldsSpots, type WorldsSpots } from "./build";
@@ -38,7 +39,7 @@ export async function pooled<T, R>(items: T[], size: number, job: (item: T) => P
   return out;
 }
 
-async function ftcWorlds(season: number): Promise<WorldsSeason> {
+async function ftcWorlds(season: number): Promise<Packed<WorldsSeason>> {
   "use cache: remote";
   const now = Date.now();
   const today = dayOf(now);
@@ -53,7 +54,7 @@ async function ftcWorlds(season: number): Promise<WorldsSeason> {
   if (season < FTC_SLOTS_FIRST) {
     const sources = await ftcWorldsSources(season);
     cacheLife(all ? seasonLife(true) : PARTIAL);
-    return ftcFromSources({ season, sources, events, lookup, worlds });
+    return pack(ftcFromSources({ season, sources, events, lookup, worlds }));
   }
 
   const begun = worlds !== null && worlds.slice(0, 10) <= today;
@@ -71,16 +72,16 @@ async function ftcWorlds(season: number): Promise<WorldsSeason> {
 
   const active = started.some((a) => (events.get(a.code)?.end.slice(0, 10) ?? today) >= settledBefore);
   cacheLife(!all || lists.some(([, l]) => l === "error") ? PARTIAL : past ? seasonLife(true) : active ? ACTIVE : LIST_LIFE);
-  return ftcFromSlots({ season, allocations, events, advancement: new Map(lists), lookup, attended: attended?.length ? new Set(attended) : null, worlds, today });
+  return pack(ftcFromSlots({ season, allocations, events, advancement: new Map(lists), lookup, attended: attended?.length ? new Set(attended) : null, worlds, today }));
 }
 
-async function frcWorlds(year: number): Promise<WorldsSeason> {
+async function frcWorlds(year: number): Promise<Packed<WorldsSeason>> {
   "use cache: remote";
   const [regional, districts, list, all] = await Promise.all([tbaRegionalAdvancement(year), tbaDistricts(year), tbaEvents(year), tbaSeasonTeams(year)]);
   const advancement = await Promise.all(districts.map((d) => tbaDistrictAdvancement(d.key)));
   const teams = new Map(all.map((t) => [t.n, t]));
   cacheLife(year < frcSeasonFor(new Date()) ? seasonLife(true) : LIST_LIFE);
-  return frcSeason({
+  const result = frcSeason({
     regional,
     districts: districts.map((d, i) => ({ key: d.key, name: d.display_name, advancement: advancement[i] })),
     events: list.map((e) => ({
@@ -98,6 +99,7 @@ async function frcWorlds(year: number): Promise<WorldsSeason> {
     // Divisions (3) play before the finals (4).
     worlds: list.filter((e) => e.event_type === 3 || e.event_type === 4).map((e) => e.start_date).sort()[0] ?? null,
   });
+  return pack(result);
 }
 
 /** Seasons with a list, newest first. FRC by year, FTC by first year. */
@@ -111,7 +113,7 @@ export async function worldsSeasons(program: Program): Promise<number[]> {
 async function memoryWorlds(program: Program, season: number): Promise<WorldsSeason> {
   "use cache";
   cacheLife(MEMORY_LIFE);
-  return program === "frc" ? frcWorlds(season) : ftcWorlds(season);
+  return unpack(await (program === "frc" ? frcWorlds(season) : ftcWorlds(season)));
 }
 
 /** Just what a team page's badge needs, so it doesn't read the whole list. */
